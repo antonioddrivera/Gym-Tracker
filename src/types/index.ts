@@ -1,22 +1,64 @@
-interface Exercise {
-    id: number;
-    name: string;
-    muscleGroup: string;
-    equipment: string;
-    gifUrl: string;
-    workoutSplit: string; // This will be used to categorize exercises based on the workout day type (e.g., "Push", "Pull", "Legs", "Full Body")
+export interface Exercise {
+    id: number
+    name: string
+    muscleGroup: string
+    equipment: string
+    gifUrl: string
+    workoutSplit: string
 }
 
-interface Set {
+export interface Set {
     id: number
     exerciseId: number
     workoutId: number
     reps: number
     weight: number
+    duration: number
 }
 
-interface Workout {
+export interface Workout {
     id: number
     date: string
-    label: string // This will be used to label the workout (e.g., "Push Day", "Pull Day", "Leg Day", "Full Body Workout")
+    label: string // e.g. "Leg Day", "Upper Body", etc.
+    volume: number
+    exercises: Exercise[]
 }
+
+export interface PersonalRecord {
+    id: number
+    exerciseId: number
+    workoutId: number
+    reps: number
+    weight: number
+    date: string
+}
+
+export interface WorkoutTemplate {
+    id: number
+    name: string
+    workoutSplit: string // This will be used to categorize templates based on the workout day type (e.g., "Push", "Pull", "Legs", "Full Body")
+    exercises: Exercise[]
+}
+
+export interface BodyMetrics {
+    id: number
+    date: string
+    weight: number
+    bodyFatPercentage: number
+    muscleMass: number
+}
+
+export interface UserSettings {
+    weightUnit: 'kg' | 'lbs'
+    dateFormat: string
+}
+
+export type AppView = 
+    | 'home'
+    | 'current-workout'
+    | 'current-exercise'
+    | 'current-workout-summary'
+    | 'complete-screen'
+    | 'history'
+    | 'workout-summary'
+    | 'settings'
