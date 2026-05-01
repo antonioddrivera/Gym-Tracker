@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AppView, Workout } from './types'
+import type { AppView, Workout } from './types'
 import HomeScreen from './pages/HomeScreen'
 import CurrentWorkout from './pages/CurrentWorkout'
 import CurrentExercise from './pages/CurrentExercise'
@@ -35,10 +35,25 @@ export default function App() {
           }}
         />
       )}
-      {currentView === 'current-workout-summary' && <CurrentWorkoutSummary onNavigate={setCurrentView} />}
+      {currentView === 'current-workout-summary' && (
+        <CurrentWorkoutSummary
+          onNavigate={setCurrentView}
+          workout={activeWorkout}
+        />
+      )}
       {currentView === 'complete-screen' && <CompleteScreen onNavigate={setCurrentView} />}
-      {currentView === 'history' && <History onNavigate={setCurrentView} />}
-      {currentView === 'workout-summary' && <WorkoutSummary onNavigate={setCurrentView} />}
+      {currentView === 'history' && (
+        <History 
+          onNavigate={setCurrentView} 
+          workouts={[]}  
+        />
+        )}
+      {currentView === 'workout-summary' && (
+        <WorkoutSummary 
+          onNavigate={setCurrentView}
+          workout={activeWorkout} 
+        />
+        )}
       {currentView === 'settings' && <Settings onNavigate={setCurrentView} />}
     </div>
   )
