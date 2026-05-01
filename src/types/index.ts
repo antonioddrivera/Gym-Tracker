@@ -44,13 +44,23 @@ export interface BodyMetrics {
     id: number
     date: string
     weight: number
-    bodyFatPercentage: number
-    muscleMass: number
+    weightUnit: string
+    bodyFatPercentage?: number
+    muscleMass?: number
+    notes?: string
+}
+
+export interface UserProfile {
+    id: number
+    name: string
+    sex: 'male' | 'female' | 'other'
+    dateOfBirth: string        // change to string — "YYYY-MM-DD"
+    height: number
+    heightUnit: 'cm' | 'ft'   // narrow to union type
 }
 
 export interface UserSettings {
-    weightUnit: 'kg' | 'lbs'
-    dateFormat: string
+    weightUnit: string
 }
 
 export type AppView = 
@@ -61,4 +71,5 @@ export type AppView =
     | 'complete-screen'
     | 'history'
     | 'workout-summary'
+    | 'profile'
     | 'settings'

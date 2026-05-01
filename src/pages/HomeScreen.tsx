@@ -11,6 +11,7 @@ const splits = ['Push', 'Pull', 'Legs', 'Upper', 'Lower']
 export default function HomeScreen({ onNavigate, onStartWorkout }: HomeScreenProps) {
   const [selectedSplit, setSelectedSplit] = useState('Push')
   const [now, setNow] = useState(new Date())
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000)

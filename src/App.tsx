@@ -8,6 +8,7 @@ import CompleteScreen from './pages/CompleteScreen'
 import History from './pages/History'
 import WorkoutSummary from './pages/WorkoutSummary'
 import Settings from './pages/Settings'
+import Profile from './pages/Profile'
 
 export default function App() {
   const [currentView, setCurrentView] = useState<AppView>('home')
@@ -55,6 +56,7 @@ export default function App() {
         />
         )}
       {currentView === 'settings' && <Settings onNavigate={setCurrentView} />}
+      {currentView === 'profile' && <Profile onNavigate={setCurrentView} />}
     </div>
   )
 }
