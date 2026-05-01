@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout } from '../types'
+import { Menu, UserRound, History, Settings } from 'lucide-react'
 
 interface HomeScreenProps {
   onNavigate: (view: AppView) => void
@@ -49,8 +50,83 @@ export default function HomeScreen({ onNavigate, onStartWorkout }: HomeScreenPro
       minHeight: '100dvh',
       padding: '24px',
       position: 'relative',
-      boxSizing: 'border-box'
+      boxSizing: 'border-box',
+      overflow: 'hidden'
     }}>
+
+      {/* Backdrop */}
+      {menuOpen && (
+        <div
+          onClick={() => setMenuOpen(false)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0,0,0,0.4)',
+            zIndex: 40
+          }}
+        />
+      )}
+
+      {/* Side drawer */}
+      <div style={{
+        position: 'fixed',
+        top: 0,
+        left: 0,
+        bottom: 0,
+        width: '260px',
+        background: 'var(--color-background-primary)',
+        borderRight: '0.5px solid var(--color-border-tertiary)',
+        zIndex: 50,
+        transform: menuOpen ? 'translateX(0)' : 'translateX(-100%)',
+        transition: 'transform 0.25s ease',
+        display: 'flex',
+        flexDirection: 'column',
+        padding: '48px 24px 32px',
+        boxSizing: 'border-box',
+        gap: '8px'
+      }}>
+        <p style={{
+          fontSize: '12px',
+          color: 'var(--color-text-tertiary)',
+          margin: '0 0 8px',
+          textTransform: 'uppercase',
+          letterSpacing: '0.08em'
+        }}>
+          Menu
+        </p>
+
+        {[
+          { label: 'Profile', view: 'profile' as AppView, icon: <UserRound size={18} /> },
+          { label: 'History', view: 'history' as AppView, icon: <History size={18} /> },
+          { label: 'Settings', view: 'settings' as AppView, icon: <Settings size={18} /> }
+        ].map(item => (
+          <button
+            key={item.view}
+            onClick={() => {
+              setMenuOpen(false)
+              onNavigate(item.view)
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              textAlign: 'left',
+              padding: '12px 16px',
+              fontSize: '16px',
+              color: 'var(--color-text-primary)',
+              borderRadius: '10px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px'
+            }}
+            onMouseEnter={e => (e.currentTarget.style.background = 'var(--color-background-secondary)')}
+            onMouseLeave={e => (e.currentTarget.style.background = 'none')}
+          >
+            {item.icon}
+            {item.label}
+          </button>
+        ))}
+      </div>
 
       {/* Top bar */}
       <div style={{
@@ -63,33 +139,20 @@ export default function HomeScreen({ onNavigate, onStartWorkout }: HomeScreenPro
         alignItems: 'center'
       }}>
         <button
-          onClick={() => onNavigate('history')}
+          onClick={() => setMenuOpen(true)}
           style={{
-            background: 'none',
-            border: '0.5px solid var(--color-border-tertiary)',
+            background: '#f0f0f0',
+            border: '1px solid #ccc',
             borderRadius: '8px',
-            padding: '6px 14px',
-            fontSize: '14px',
-            color: 'var(--color-text-secondary)',
-            cursor: 'pointer'
+            padding: '10px 12px',
+            cursor: 'pointer',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            lineHeight: 0
           }}
         >
-          History
-        </button>
-
-        <button
-          onClick={() => onNavigate('settings')}
-          style={{
-            background: 'none',
-            border: '0.5px solid var(--color-border-tertiary)',
-            borderRadius: '8px',
-            padding: '6px 10px',
-            fontSize: '18px',
-            color: 'var(--color-text-secondary)',
-            cursor: 'pointer'
-          }}
-        >
-          ⚙
+          <Menu size={22} color="#000000" strokeWidth={2} />
         </button>
       </div>
 
