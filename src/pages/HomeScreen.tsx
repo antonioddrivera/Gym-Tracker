@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout } from '../types'
-import { Menu, UserRound, History, Settings } from 'lucide-react'
+import { Menu, UserRound, History, Weight, BarChart2, Settings } from 'lucide-react'
 
 interface HomeScreenProps {
   onNavigate: (view: AppView) => void
@@ -41,6 +41,14 @@ export default function HomeScreen({ onNavigate, onStartWorkout }: HomeScreenPro
     hour: '2-digit',
     minute: '2-digit'
   })
+
+  const menuItems = [
+    { label: 'Profile', view: 'profile' as AppView, icon: <UserRound size={18} /> },
+    { label: 'History', view: 'history' as AppView, icon: <History size={18} /> },
+    { label: 'Log Weight', view: 'weight-checkin' as AppView, icon: <Weight size={18} /> },
+    { label: 'Body Metrics', view: 'body-metrics' as AppView, icon: <BarChart2 size={18} /> },
+    { label: 'Settings', view: 'settings' as AppView, icon: <Settings size={18} /> }
+  ]
 
   return (
     <div style={{
@@ -95,11 +103,7 @@ export default function HomeScreen({ onNavigate, onStartWorkout }: HomeScreenPro
           Menu
         </p>
 
-        {[
-          { label: 'Profile', view: 'profile' as AppView, icon: <UserRound size={18} /> },
-          { label: 'History', view: 'history' as AppView, icon: <History size={18} /> },
-          { label: 'Settings', view: 'settings' as AppView, icon: <Settings size={18} /> }
-        ].map(item => (
+        {menuItems.map(item => (
           <button
             key={item.view}
             onClick={() => {

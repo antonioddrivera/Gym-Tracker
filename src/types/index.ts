@@ -41,35 +41,39 @@ export interface WorkoutTemplate {
 }
 
 export interface BodyMetrics {
-    id: number
-    date: string
-    weight: number
-    weightUnit: string
-    bodyFatPercentage?: number
-    muscleMass?: number
-    notes?: string
+  id: number
+  date: string
+  weight: number
+  weightUnit: 'lbs' | 'kg'
+  bodyFatPercentage?: number
+  muscleMass?: number
+  notes?: string
 }
 
 export interface UserProfile {
-    id: number
-    name: string
-    sex: 'male' | 'female' | 'other'
-    dateOfBirth: string        // change to string — "YYYY-MM-DD"
-    height: number
-    heightUnit: 'cm' | 'ft'   // narrow to union type
+  id: number
+  name: string
+  sex: 'male' | 'female' | 'other'
+  dateOfBirth: string
+  height: number
+  heightUnit: 'cm' | 'ft'
+  weightUnit: 'lbs' | 'kg'  // preferred unit, no longer stores a single weight value
+}
 }
 
 export interface UserSettings {
     weightUnit: string
 }
 
-export type AppView = 
-    | 'home'
-    | 'current-workout'
-    | 'current-exercise'
-    | 'current-workout-summary'
-    | 'complete-screen'
-    | 'history'
-    | 'workout-summary'
-    | 'profile'
-    | 'settings'
+export type AppView =
+  | 'home'
+  | 'current-workout'
+  | 'current-exercise'
+  | 'current-workout-summary'
+  | 'complete-screen'
+  | 'history'
+  | 'workout-summary'
+  | 'profile'
+  | 'weight-checkin'    // add this
+  | 'body-metrics'      // add this
+  | 'settings'

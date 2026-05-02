@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import type { AppView, UserProfile } from '../types'
-import { saveProfile, loadProfile, calculateAge } from '../utils'
+import { saveProfile, loadProfile, calculateAge, heightToFeetInches, feetInchesToHeight } from '../utils'
+import { ChevronLeft } from 'lucide-react'
 
 interface ProfileProps {
   onNavigate: (view: AppView) => void
@@ -13,25 +14,42 @@ const months = [
   'July', 'August', 'September', 'October', 'November', 'December'
 ]
 const days = Array.from({ length: 31 }, (_, i) => i + 1)
+const feetOptions = Array.from({ length: 8 }, (_, i) => i + 1)
+const inchesOptions = Array.from({ length: 12 }, (_, i) => i)
 
 export default function Profile({ onNavigate }: ProfileProps) {
-  const existing = loadProfile()
+  const [name, setName] = useState('')
+  const [sex, setSex] = useState<'male' | 'female' | 'other'>('male')
+  const [birthYear, setBirthYear] = useState<number | null>(null)
+  const [birthMonth, setBirthMonth] = useState<number | null>(null)
+  const [birthDay, setBirthDay] = useState<number | null>(null)
+  const [heightUnit, setHeightUnit] = useState<'cm' | 'ft'>('ft')
+  const [heightFeet, setHeightFeet] = useState<number>(5)
+  const [heightInches, setHeightInches] = useState<number>(0)
+  const [heightCm, setHeightCm] = useState<number | null>(null)
+  const [weightUnit, setWeightUnit] = useState<'lbs' | 'kg'>('lbs')
 
-  const parseDOB = (dob: string) => {
-    if (!dob) return { year: null, month: null, day: null }
-    const [y, m, d] = dob.split('-').map(Number)
-    return { year: y, month: m, day: d }
-  }
-
-  const { year: savedYear, month: savedMonth, day: savedDay } = parseDOB(existing?.dateOfBirth ?? '')
-
-  const [name, setName] = useState(existing?.name ?? '')
-  const [sex, setSex] = useState<'male' | 'female' | 'other'>(existing?.sex ?? 'male')
-  const [birthYear, setBirthYear] = useState<number | null>(savedYear)
-  const [birthMonth, setBirthMonth] = useState<number | null>(savedMonth)
-  const [birthDay, setBirthDay] = useState<number | null>(savedDay)
-  const [height, setHeight] = useState<number | null>(existing?.height ?? null)
-  const [heightUnit, setHeightUnit] = useState<'cm' | 'ft'>(existing?.heightUnit ?? 'ft')
+  useEffect(() => {
+    const existing = loadProfile()
+    if (!existing) return
+    setName(existing.name)
+    setSex(existing.sex)
+    setHeightUnit(existing.heightUnit)
+    setWeightUnit(existing.weightUnit)
+    if (existing.dateOfBirth) {
+      const [y, m, d] = existing.dateOfBirth.split('-').map(Number)
+      setBirthYear(y)
+      setBirthMonth(m)
+      setBirthDay(d)
+    }
+    if (existing.heightUnit === 'ft') {
+      const { feet, inches } = heightToFeetInches(existing.height)
+      setHeightFeet(feet)
+      setHeightInches(inches)
+    } else {
+      setHeightCm(existing.height)
+    }
+  }, [])
 
   const dateOfBirth = birthYear && birthMonth && birthDay
     ? `${birthYear}-${String(birthMonth).padStart(2, '0')}-${String(birthDay).padStart(2, '0')}`
@@ -41,12 +59,15 @@ export default function Profile({ onNavigate }: ProfileProps) {
 
   const handleSave = () => {
     const profile: UserProfile = {
-      id: existing?.id ?? Date.now(),
+      id: loadProfile()?.id ?? Date.now(),
       name,
       sex,
       dateOfBirth,
-      height: height ?? 0,
-      heightUnit
+      height: heightUnit === 'ft'
+        ? feetInchesToHeight(heightFeet, heightInches)
+        : heightCm ?? 0,
+      heightUnit,
+      weightUnit
     }
     saveProfile(profile)
     onNavigate('home')
@@ -113,14 +134,30 @@ export default function Profile({ onNavigate }: ProfileProps) {
       <div style={{
         display: 'flex',
         alignItems: 'center',
-        justifyContent: 'center',
-        position: 'relative',
-        paddingTop: '8px'
+        paddingTop: '8px',
+        position: 'relative'
       }}>
+        <button
+          onClick={() => onNavigate('home')}
+          style={{
+            background: 'none',
+            border: 'none',
+            cursor: 'pointer',
+            padding: '4px',
+            display: 'flex',
+            alignItems: 'center',
+            color: 'var(--color-text-primary)'
+          }}
+        >
+          <ChevronLeft size={24} />
+        </button>
         <h1 style={{
           fontSize: '18px',
           fontWeight: '500',
           margin: '0',
+          position: 'absolute',
+          left: '50%',
+          transform: 'translateX(-50%)',
           color: 'var(--color-text-primary)'
         }}>
           Profile
@@ -161,8 +198,8 @@ export default function Profile({ onNavigate }: ProfileProps) {
         {/* Date of Birth */}
         <div style={sectionStyle}>
           <label style={labelStyle}>
-            Date of Birth {age !== null && (
-              <span style={{ color: 'var(--color-text-tertiary)' }}>— {age} years old</span>
+            Date of Birth{age !== null && (
+              <span style={{ color: 'var(--color-text-tertiary)' }}> — {age} years old</span>
             )}
           </label>
           <div style={{ display: 'flex', gap: '8px' }}>
@@ -202,25 +239,64 @@ export default function Profile({ onNavigate }: ProfileProps) {
         {/* Height */}
         <div style={sectionStyle}>
           <label style={labelStyle}>Height</label>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <input
-              style={{ ...inputStyle, flex: 1 }}
-              type="number"
-              placeholder={heightUnit === 'cm' ? 'e.g. 178' : 'e.g. 71'}
-              value={height ?? ''}
-              onChange={e => setHeight(Number(e.target.value))}
-            />
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px' }}>
             <div style={{ ...segmentContainerStyle, width: 'auto' }}>
               {(['ft', 'cm'] as const).map(unit => (
                 <button
                   key={unit}
                   onClick={() => setHeightUnit(unit)}
-                  style={{ ...segmentButton(heightUnit === unit), padding: '8px 16px' }}
+                  style={{ ...segmentButton(heightUnit === unit), padding: '8px 20px' }}
                 >
                   {unit}
                 </button>
               ))}
             </div>
+          </div>
+          {heightUnit === 'ft' ? (
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <select
+                style={{ ...inputStyle, flex: 1 }}
+                value={heightFeet}
+                onChange={e => setHeightFeet(Number(e.target.value))}
+              >
+                {feetOptions.map(f => (
+                  <option key={f} value={f}>{f} ft</option>
+                ))}
+              </select>
+              <select
+                style={{ ...inputStyle, flex: 1 }}
+                value={heightInches}
+                onChange={e => setHeightInches(Number(e.target.value))}
+              >
+                {inchesOptions.map(i => (
+                  <option key={i} value={i}>{i} in</option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <input
+              style={inputStyle}
+              type="number"
+              placeholder="e.g. 178"
+              value={heightCm ?? ''}
+              onChange={e => setHeightCm(Number(e.target.value))}
+            />
+          )}
+        </div>
+
+        {/* Weight Unit */}
+        <div style={sectionStyle}>
+          <label style={labelStyle}>Preferred Weight Unit</label>
+          <div style={{ ...segmentContainerStyle, width: 'auto' }}>
+            {(['lbs', 'kg'] as const).map(unit => (
+              <button
+                key={unit}
+                onClick={() => setWeightUnit(unit)}
+                style={{ ...segmentButton(weightUnit === unit), padding: '8px 20px' }}
+              >
+                {unit}
+              </button>
+            ))}
           </div>
         </div>
 

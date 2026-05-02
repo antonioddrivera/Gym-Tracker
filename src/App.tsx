@@ -9,6 +9,8 @@ import History from './pages/History'
 import WorkoutSummary from './pages/WorkoutSummary'
 import Settings from './pages/Settings'
 import Profile from './pages/Profile'
+import WeightCheckin from './pages/WeightCheckin'
+import BodyMetricsPage from './pages/BodyMetricsPage'
 
 export default function App() {
   const [currentView, setCurrentView] = useState<AppView>('home')
@@ -57,6 +59,8 @@ export default function App() {
         )}
       {currentView === 'settings' && <Settings onNavigate={setCurrentView} />}
       {currentView === 'profile' && <Profile onNavigate={setCurrentView} />}
+      {currentView === 'weight-checkin' && <WeightCheckin onNavigate={setCurrentView} />}
+      {currentView === 'body-metrics' && <BodyMetricsPage onNavigate={setCurrentView} />}
     </div>
   )
 }
