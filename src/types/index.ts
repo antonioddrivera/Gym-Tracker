@@ -59,21 +59,30 @@ export interface UserProfile {
   heightUnit: 'cm' | 'ft'
   weightUnit: 'lbs' | 'kg'  // preferred unit, no longer stores a single weight value
 }
-}
+
 
 export interface UserSettings {
-    weightUnit: string
+  weightUnit: 'lbs' | 'kg'
+  heightUnit: 'ft' | 'cm'
+  theme: 'light' | 'dark' | 'system'
+  defaultRestTimer?: number
+  restTimerSound: boolean
+  restTimerVibration: boolean
+  defaultSets: number
+  defaultReps: number
+  dateFormat: 'MM/DD/YYYY' | 'DD/MM/YYYY'
 }
 
 export type AppView =
   | 'home'
   | 'current-workout'
-  | 'current-exercise'
-  | 'current-workout-summary'
+  | 'exercise-picker'    
+  | 'active-set'         
+  | 'workout-recap'       
   | 'complete-screen'
   | 'history'
   | 'workout-summary'
   | 'profile'
-  | 'weight-checkin'    // add this
-  | 'body-metrics'      // add this
+  | 'weight-checkin'
+  | 'body-metrics'
   | 'settings'

@@ -15,6 +15,10 @@ import BodyMetricsPage from './pages/BodyMetricsPage'
 export default function App() {
   const [currentView, setCurrentView] = useState<AppView>('home')
   const [activeWorkout, setActiveWorkout] = useState<Workout | null>(null)
+  const [activeExerciseId, setActiveExerciseId] = useState<number | null>(null)
+  const [pendingSets, setPendingSets] = useState<Set[]>([])
+  
+  
   return (
     <div>
       {currentView === 'home' && (
@@ -61,6 +65,7 @@ export default function App() {
       {currentView === 'profile' && <Profile onNavigate={setCurrentView} />}
       {currentView === 'weight-checkin' && <WeightCheckin onNavigate={setCurrentView} />}
       {currentView === 'body-metrics' && <BodyMetricsPage onNavigate={setCurrentView} />}
+      
     </div>
   )
 }
