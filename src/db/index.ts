@@ -1,28 +1,20 @@
-exercises {
-  id          // auto-incremented
-  name        // "Bench Press"
-  muscleGroup // "Chest"
-  equipment   // "Barbell" | "Dumbbell" | "Bodyweight" | "Cable" | "Machine"
-  workoutSplit // "Push" | "Pull" | "Legs" | "Upper" | "Lower" | "Other"
-  isCustom    // false for seeded, true for user-created
+import Dexie, { type Table } from 'dexie'
+import type { Exercise, Workout, Set } from '../types'
+
+export class GymDatabase extends Dexie {
+  exercises!: Table<Exercise>
+  workouts!: Table<Workout>
+  sets!: Table<Set>
+
+  constructor() {
+    super('GymDatabase')
+
+    this.version(1).stores({
+      exercises: '++id, name, muscleGroup, equipment, workoutSplit, isCustom',
+      workouts: '++id, date, label, workoutSplit',
+      sets: '++id, workoutId, exerciseId'
+    })
+  }
 }
 
-workouts {
-  id
-  date
-  label       // "Push Day"
-  workoutSplit
-  duration    // in seconds, calculated on finish
-  totalVolume // sum of all sets (weight x reps)
-}
-
-sets {
-  id
-  workoutId
-  exerciseId
-  setNumber   // 1, 2, 3... per exercise per workout
-  reps
-  weight
-  weightUnit  // 'lbs' | 'kg'
-  volume      // weight x reps, pre-calculated
-}
+export const db = new GymDatabase()

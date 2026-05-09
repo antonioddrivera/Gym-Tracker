@@ -1,11 +1,24 @@
-// src/pages/WorkoutSummary.tsx
 import type { AppView } from '../types'
+import Screen from '../components/Screen'
+import PageHeader from '../components/PageHeader'
+import EmptyState from '../components/EmptyState'
 
 interface WorkoutSummaryProps {
   onNavigate: (view: AppView) => void
-  workout: any
 }
 
 export default function WorkoutSummary({ onNavigate }: WorkoutSummaryProps) {
-  return <div>Workout Summary</div>
+  return (
+    <Screen>
+      <PageHeader
+        title="Workout Summary"
+        onBack={() => onNavigate('history')}
+      />
+      <EmptyState
+        message="Workout details coming soon"
+        actionLabel="Back to History"
+        onAction={() => onNavigate('history')}
+      />
+    </Screen>
+  )
 }

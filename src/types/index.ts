@@ -5,23 +5,27 @@ export interface Exercise {
     equipment: string
     gifUrl: string
     workoutSplit: string
-}
-
-export interface Set {
-    id: number
-    exerciseId: number
-    workoutId: number
-    reps: number
-    weight: number
-    duration: number
+    isCustom: boolean
 }
 
 export interface Workout {
-    id: number
-    date: string
-    label: string // e.g. "Leg Day", "Upper Body", etc.
-    volume: number
-    exercises: Exercise[]
+  id?: number
+  date: string
+  label: string
+  workoutSplit: string
+  duration: number
+  totalVolume: number
+}
+
+export interface Set {
+  id?: number
+  workoutId: number
+  exerciseId: number
+  setNumber: number
+  reps: number
+  weight: number
+  weightUnit: 'lbs' | 'kg'
+  volume: number
 }
 
 export interface PersonalRecord {

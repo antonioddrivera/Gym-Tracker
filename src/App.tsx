@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { AppView, Workout } from './types'
+import { seedIfEmpty } from './db/seed'
+import { getAllWorkouts } from './db/quieries'
 import HomeScreen from './pages/HomeScreen'
 import CurrentWorkout from './pages/CurrentWorkout'
 import CurrentExercise from './pages/CurrentExercise'
@@ -11,6 +13,11 @@ import Settings from './pages/Settings'
 import Profile from './pages/Profile'
 import WeightCheckin from './pages/WeightCheckin'
 import BodyMetricsPage from './pages/BodyMetricsPage'
+
+
+useEffect(() => {
+  seedIfEmpty()
+}, [])
 
 export default function App() {
   const [currentView, setCurrentView] = useState<AppView>('home')
