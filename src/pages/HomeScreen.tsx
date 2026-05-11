@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout } from '../types'
+import { createWorkout } from '../db/queries'
 import { Menu, UserRound, History, Weight, BarChart2, Settings } from 'lucide-react'
 
 interface HomeScreenProps {
@@ -19,16 +20,15 @@ export default function HomeScreen({ onNavigate, onStartWorkout }: HomeScreenPro
     return () => clearInterval(timer)
   }, [])
 
-  const handleStart = () => {
-    const newWorkout: Workout = {
-      id: Date.now(),
+  const handleStart = async () => {
+    const newWorkout = await createWorkout({
       date: now.toISOString().split('T')[0],
       label: selectedSplit,
-      volume: 0,
-      exercises: []
-    }
+      workoutSplit: selectedSplit,
+      duration: 0,
+      totalVolume: 0
+    })
     onStartWorkout(newWorkout)
-    onNavigate('current-workout')
   }
 
   const formattedDate = now.toLocaleDateString('en-US', {

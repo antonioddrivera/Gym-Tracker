@@ -52,6 +52,11 @@ export async function getSetsByExercise(exerciseId: number): Promise<Set[]> {
   return db.sets.where('exerciseId').equals(exerciseId).toArray()
 }
 
+export async function createWorkout(workout: Omit<Workout, 'id'>): Promise<Workout> {
+  const id = await db.workouts.add(workout)
+  return { ...workout, id }
+}
+
 export async function getLastSetForExerciseInSplit(
   exerciseId: number,
   split: string
