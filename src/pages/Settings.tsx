@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AppView, UserSettings } from '../types'
+import { loadSettings, saveSettings } from '../utils'
 import Screen from '../components/Screen'
 import PageHeader from '../components/PageHeader'
 import SegmentedControl from '../components/SegmentedControl'
@@ -25,21 +26,21 @@ export default function Settings({ onNavigate }: SettingsProps) {
   const [dateFormat, setDateFormat] = useState<'MM/DD/YYYY' | 'DD/MM/YYYY'>('MM/DD/YYYY')
 
   useEffect(() => {
-    const saved = localStorage.getItem('userSettings')
-    if (!saved) return
-    const s: UserSettings = JSON.parse(saved)
-    setWeightUnit(s.weightUnit)
-    setHeightUnit(s.heightUnit)
-    setTheme(s.theme)
-    setDefaultRestTimer(s.defaultRestTimer ?? null)
-    setRestTimerSound(s.restTimerSound)
-    setRestTimerVibration(s.restTimerVibration)
-    setDefaultSets(s.defaultSets)
-    setDefaultReps(s.defaultReps)
-    setDateFormat(s.dateFormat)
+    loadSettings().then(s => {
+      if (!s) return
+      setWeightUnit(s.weightUnit)
+      setHeightUnit(s.heightUnit)
+      setTheme(s.theme)
+      setDefaultRestTimer(s.defaultRestTimer ?? null)
+      setRestTimerSound(s.restTimerSound)
+      setRestTimerVibration(s.restTimerVibration)
+      setDefaultSets(s.defaultSets)
+      setDefaultReps(s.defaultReps)
+      setDateFormat(s.dateFormat)
+    }).catch(err => console.error('Failed to load settings', err))
   }, [])
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const settings: UserSettings = {
       weightUnit,
       heightUnit,
@@ -51,8 +52,12 @@ export default function Settings({ onNavigate }: SettingsProps) {
       defaultReps,
       dateFormat
     }
-    localStorage.setItem('userSettings', JSON.stringify(settings))
-    onNavigate('home')
+    try {
+      await saveSettings(settings)
+      onNavigate('home')
+    } catch (err) {
+      console.error('Failed to save settings', err)
+    }
   }
 
   const restTimerOptions = [30, 45, 60, 90, 120, 180, 240, 300]

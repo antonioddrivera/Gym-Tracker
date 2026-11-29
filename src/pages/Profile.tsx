@@ -3,8 +3,7 @@ import type { AppView, UserProfile } from '../types'
 import { saveProfile, loadProfile, calculateAge, heightToFeetInches, feetInchesToHeight } from '../utils'
 import Screen from '../components/Screen'
 import PageHeader from '../components/PageHeader'
-import FormSection from '../components/FormSection'
-import SectionHeader from '../components/SectionHeader'
+import ExpandableField from '../components/ExpandableField'
 import SegmentedControl from '../components/SegmentedControl'
 import PrimaryButton from '../components/PrimaryButton'
 import SecondaryButton from '../components/SecondaryButton'
@@ -23,11 +22,15 @@ const days = Array.from({ length: 31 }, (_, i) => i + 1)
 const feetOptions = Array.from({ length: 8 }, (_, i) => i + 1)
 const inchesOptions = Array.from({ length: 12 }, (_, i) => i)
 
+type ProfileField = 'name' | 'sex' | 'dob' | 'height' | 'weightUnit'
+
+const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
 const inputStyle = {
   width: '100%',
   padding: '12px 14px',
   fontSize: '15px',
-  background: 'var(--color-background-secondary)',
+  background: 'var(--color-background-primary)',
   border: '0.5px solid var(--color-border-tertiary)',
   borderRadius: '10px',
   color: 'var(--color-text-primary)',
@@ -46,27 +49,36 @@ export default function Profile({ onNavigate }: ProfileProps) {
   const [heightInches, setHeightInches] = useState<number>(0)
   const [heightCm, setHeightCm] = useState<number | null>(null)
   const [weightUnit, setWeightUnit] = useState<'lbs' | 'kg'>('lbs')
+  const [openField, setOpenField] = useState<ProfileField | null>(null)
+  const [profileId, setProfileId] = useState<number | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
+
+  // only one field open at a time; tapping the open one closes it
+  const toggleField = (field: ProfileField) =>
+    setOpenField(current => current === field ? null : field)
 
   useEffect(() => {
-    const existing = loadProfile()
-    if (!existing) return
-    setName(existing.name)
-    setSex(existing.sex)
-    setHeightUnit(existing.heightUnit)
-    setWeightUnit(existing.weightUnit)
-    if (existing.dateOfBirth) {
-      const [y, m, d] = existing.dateOfBirth.split('-').map(Number)
-      setBirthYear(y)
-      setBirthMonth(m)
-      setBirthDay(d)
-    }
-    if (existing.heightUnit === 'ft') {
-      const { feet, inches } = heightToFeetInches(existing.height)
-      setHeightFeet(feet)
-      setHeightInches(inches)
-    } else {
-      setHeightCm(existing.height)
-    }
+    loadProfile().then(existing => {
+      if (!existing) return
+      setProfileId(existing.id)
+      setName(existing.name)
+      setSex(existing.sex)
+      setHeightUnit(existing.heightUnit)
+      setWeightUnit(existing.weightUnit)
+      if (existing.dateOfBirth) {
+        const [y, m, d] = existing.dateOfBirth.split('-').map(Number)
+        setBirthYear(y)
+        setBirthMonth(m)
+        setBirthDay(d)
+      }
+      if (existing.heightUnit === 'ft') {
+        const { feet, inches } = heightToFeetInches(existing.height)
+        setHeightFeet(feet)
+        setHeightInches(inches)
+      } else {
+        setHeightCm(existing.height)
+      }
+    }).catch(err => console.error('Failed to load profile', err))
   }, [])
 
   const dateOfBirth = birthYear && birthMonth && birthDay
@@ -75,9 +87,9 @@ export default function Profile({ onNavigate }: ProfileProps) {
 
   const age = dateOfBirth ? calculateAge(dateOfBirth) : null
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const profile: UserProfile = {
-      id: loadProfile()?.id ?? Date.now(),
+      id: profileId ?? Date.now(),
       name,
       sex,
       dateOfBirth,
@@ -87,8 +99,12 @@ export default function Profile({ onNavigate }: ProfileProps) {
       heightUnit,
       weightUnit
     }
-    saveProfile(profile)
-    onNavigate('home')
+    try {
+      await saveProfile(profile)
+      onNavigate('home')
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Failed to save profile')
+    }
   }
 
   return (
@@ -98,28 +114,47 @@ export default function Profile({ onNavigate }: ProfileProps) {
         onBack={() => onNavigate('home')}
       />
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', flex: 1 }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1 }}>
 
-        <FormSection label="Name">
+        <ExpandableField
+          label="Name"
+          value={name || 'Not set'}
+          expanded={openField === 'name'}
+          onToggle={() => toggleField('name')}
+        >
           <input
+            autoFocus
             style={inputStyle}
             type="text"
             placeholder="Your name"
             value={name}
             onChange={e => setName(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && setOpenField(null)}
           />
-        </FormSection>
+        </ExpandableField>
 
-        <FormSection label="Sex">
+        <ExpandableField
+          label="Sex"
+          value={capitalize(sex)}
+          expanded={openField === 'sex'}
+          onToggle={() => toggleField('sex')}
+        >
           <SegmentedControl
             options={['male', 'female', 'other'] as const}
             value={sex}
-            onChange={setSex}
-            format={o => o.charAt(0).toUpperCase() + o.slice(1)}
+            onChange={v => { setSex(v); setOpenField(null) }}
+            format={capitalize}
           />
-        </FormSection>
+        </ExpandableField>
 
-        <FormSection label={age !== null ? `Date of Birth — ${age} years old` : 'Date of Birth'}>
+        <ExpandableField
+          label="Date of Birth"
+          value={dateOfBirth
+            ? `${months[birthMonth! - 1]} ${birthDay}, ${birthYear} (${age})`
+            : 'Not set'}
+          expanded={openField === 'dob'}
+          onToggle={() => toggleField('dob')}
+        >
           <div style={{ display: 'flex', gap: '8px' }}>
             <select
               style={{ ...inputStyle, flex: 2 }}
@@ -152,9 +187,16 @@ export default function Profile({ onNavigate }: ProfileProps) {
               ))}
             </select>
           </div>
-        </FormSection>
+        </ExpandableField>
 
-        <FormSection label="Height">
+        <ExpandableField
+          label="Height"
+          value={heightUnit === 'ft'
+            ? `${heightFeet} ft ${heightInches} in`
+            : heightCm ? `${heightCm} cm` : 'Not set'}
+          expanded={openField === 'height'}
+          onToggle={() => toggleField('height')}
+        >
           <SegmentedControl
             options={['ft', 'cm'] as const}
             value={heightUnit}
@@ -187,26 +229,34 @@ export default function Profile({ onNavigate }: ProfileProps) {
               <input
                 style={inputStyle}
                 type="number"
+                inputMode="decimal"
                 placeholder="e.g. 178"
                 value={heightCm ?? ''}
                 onChange={e => setHeightCm(Number(e.target.value))}
               />
             )}
           </div>
-        </FormSection>
+        </ExpandableField>
 
-        <FormSection label="Preferred Weight Unit">
+        <ExpandableField
+          label="Preferred Weight Unit"
+          value={weightUnit}
+          expanded={openField === 'weightUnit'}
+          onToggle={() => toggleField('weightUnit')}
+        >
           <SegmentedControl
             options={['lbs', 'kg'] as const}
             value={weightUnit}
-            onChange={setWeightUnit}
-            fullWidth={false}
+            onChange={v => { setWeightUnit(v); setOpenField(null) }}
           />
-        </FormSection>
+        </ExpandableField>
 
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {saveError && (
+          <p style={{ fontSize: '14px', color: '#f44336', margin: 0, textAlign: 'center' }}>{saveError}</p>
+        )}
         <PrimaryButton onClick={handleSave}>Save</PrimaryButton>
         <SecondaryButton onClick={() => onNavigate('home')}>Cancel</SecondaryButton>
       </div>

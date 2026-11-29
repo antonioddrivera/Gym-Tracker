@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout, Set, Exercise } from '../types'
-import { getSetsByWorkout, getWorkoutById } from '../db/queries'
-import { db } from '../db/index'
+import { getSetsByWorkout, getWorkoutById, getExercisesByIds, deleteWorkout } from '../db/queries'
 import Screen from '../components/Screen'
 import PageHeader from '../components/PageHeader'
 import EmptyState from '../components/EmptyState'
@@ -39,7 +38,7 @@ export default function WorkoutSummary({ onNavigate, workoutId }: WorkoutSummary
       setSets(s)
 
       const exerciseIds = [...new Set(s.map(set => set.exerciseId))]
-      const exercises = await db.exercises.bulkGet(exerciseIds)
+      const exercises = await getExercisesByIds(exerciseIds)
       const map: Record<number, Exercise> = {}
       exercises.forEach(e => { if (e?.id) map[e.id] = e })
       setExerciseMap(map)
@@ -50,8 +49,7 @@ export default function WorkoutSummary({ onNavigate, workoutId }: WorkoutSummary
 
   const handleDelete = async () => {
     if (!workoutId) return
-    await db.sets.where('workoutId').equals(workoutId).delete()
-    await db.workouts.delete(workoutId)
+    await deleteWorkout(workoutId)
     onNavigate('history')
   }
 

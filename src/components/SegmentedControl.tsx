@@ -1,4 +1,4 @@
-interface SegmentedControlProps<T extends string> {
+interface SegmentedControlProps<T extends string | number> {
   options: readonly T[]
   value: T
   onChange: (value: T) => void
@@ -6,7 +6,7 @@ interface SegmentedControlProps<T extends string> {
   fullWidth?: boolean
 }
 
-export default function SegmentedControl<T extends string>({
+export default function SegmentedControl<T extends string | number>({
   options,
   value,
   onChange,

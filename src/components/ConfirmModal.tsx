@@ -1,9 +1,10 @@
 interface ConfirmModalProps {
   message: string
   confirmLabel: string
-  cancelLabel: string
+  cancelLabel?: string  // omit for a single-button notice
   onConfirm: () => void
-  onCancel: () => void
+  onCancel?: () => void
+  destructive?: boolean  // red confirm button; defaults to true
 }
 
 export default function ConfirmModal({
@@ -11,7 +12,8 @@ export default function ConfirmModal({
   confirmLabel,
   cancelLabel,
   onConfirm,
-  onCancel
+  onCancel,
+  destructive = true
 }: ConfirmModalProps) {
   return (
     <div style={{
@@ -49,8 +51,8 @@ export default function ConfirmModal({
             style={{
               width: '100%',
               padding: '14px',
-              background: '#f44336',
-              color: '#fff',
+              background: destructive ? '#f44336' : 'var(--color-text-primary)',
+              color: destructive ? '#fff' : 'var(--color-background-primary)',
               border: 'none',
               borderRadius: '12px',
               fontSize: '16px',
@@ -60,6 +62,7 @@ export default function ConfirmModal({
           >
             {confirmLabel}
           </button>
+          {cancelLabel && (
           <button
             onClick={onCancel}
             style={{
@@ -75,6 +78,7 @@ export default function ConfirmModal({
           >
             {cancelLabel}
           </button>
+          )}
         </div>
       </div>
     </div>

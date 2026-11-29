@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout, Set, Exercise } from '../types'
-import { saveWorkout, saveSets } from '../db/queries'
-import { db } from '../db/index'
+import { saveWorkout, getExercisesByIds } from '../db/queries'
 import PrimaryButton from '../components/PrimaryButton'
 
 interface WorkoutRecapProps {
@@ -21,6 +20,7 @@ export default function WorkoutRecap({
   
 }: WorkoutRecapProps) {
   const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [done, setDone] = useState(false)
   const [exerciseMap, setExerciseMap] = useState<Record<number, Exercise>>({})
 
@@ -41,7 +41,7 @@ export default function WorkoutRecap({
     if (exerciseIds.length === 0) return
 
     const load = async () => {
-      const exercises = await db.exercises.bulkGet(exerciseIds)
+      const exercises = await getExercisesByIds(exerciseIds)
       const map: Record<number, Exercise> = {}
       exercises.forEach(e => {
         if (e?.id) map[e.id] = e
@@ -72,35 +72,27 @@ export default function WorkoutRecap({
   }, {} as Record<string, { exerciseId: number, sets: Set[], exercise: Exercise | undefined }[]>)
 
   const handleFinish = async () => {
-    if (!workout?.id || saving) return
+    if (!workout || saving) return
     setSaving(true)
+    setSaveError(null)
 
     try {
         const duration = workoutStartTime
         ? Math.floor((Date.now() - workoutStartTime) / 1000)
         : 0
 
-        // update the existing workout record
-        await db.workouts.update(workout.id, {
-        totalVolume,
-        duration
-        })
-
-        // save all sets
-        const setsWithWorkoutId = pendingSets.map(s => ({
-        ...s,
-        workoutId: workout.id!
-        }))
-
-        await saveSets(setsWithWorkoutId)
+        // the server assigns real ids and ignores the temporary ones on these objects
+        const saved = await saveWorkout({ ...workout, totalVolume, duration }, pendingSets)
         setDone(true)
 
         setTimeout(() => {
-        onFinish({ ...workout, totalVolume, duration })
+        onFinish(saved)
         }, 2000)
 
     } catch (err) {
+        // the workout is still saved on this device, so the user can retry
         console.error('Failed to save workout', err)
+        setSaveError(err instanceof Error ? err.message : 'Failed to save workout')
         setSaving(false)
     }
     }
@@ -326,6 +318,11 @@ export default function WorkoutRecap({
 
       {/* Buttons */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {saveError && (
+          <p style={{ fontSize: '14px', color: '#f44336', margin: 0, textAlign: 'center' }}>
+            {saveError} Your workout is kept on this phone — tap Finish again to retry.
+          </p>
+        )}
         <PrimaryButton
           onClick={handleFinish}
           disabled={saving}

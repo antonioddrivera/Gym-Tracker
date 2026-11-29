@@ -1,5 +1,6 @@
 interface PrimaryButtonProps {
-  onClick: () => void
+  onClick?: () => void
+  type?: 'button' | 'submit'
   children: React.ReactNode
   disabled?: boolean
   color?: string
@@ -7,12 +8,14 @@ interface PrimaryButtonProps {
 
 export default function PrimaryButton({
   onClick,
+  type = 'button',
   children,
   disabled = false,
   color
 }: PrimaryButtonProps) {
   return (
     <button
+      type={type}
       onClick={onClick}
       disabled={disabled}
       style={{

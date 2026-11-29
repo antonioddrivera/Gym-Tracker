@@ -1,16 +1,17 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout } from '../types'
-import { createWorkout } from '../db/queries'
-import { Menu, UserRound, History, Weight, BarChart2, Settings } from 'lucide-react'
+import { Menu, UserRound, History, Weight, BarChart2, Settings, LogOut } from 'lucide-react'
 
 interface HomeScreenProps {
   onNavigate: (view: AppView) => void
   onStartWorkout: (workout: Workout) => void
+  username: string
+  onLogout: () => void
 }
 
 const splits = ['Push', 'Pull', 'Legs', 'Upper', 'Lower']
 
-export default function HomeScreen({ onNavigate, onStartWorkout }: HomeScreenProps) {
+export default function HomeScreen({ onNavigate, onStartWorkout, username, onLogout }: HomeScreenProps) {
   const [selectedSplit, setSelectedSplit] = useState('Push')
   const [now, setNow] = useState(new Date())
   const [menuOpen, setMenuOpen] = useState(false)
@@ -20,15 +21,15 @@ export default function HomeScreen({ onNavigate, onStartWorkout }: HomeScreenPro
     return () => clearInterval(timer)
   }, [])
 
-  const handleStart = async () => {
-    const newWorkout = await createWorkout({
+  // the workout only lives on this device until it's finished, so starting works even offline
+  const handleStart = () => {
+    onStartWorkout({
       date: now.toISOString().split('T')[0],
       label: selectedSplit,
       workoutSplit: selectedSplit,
       duration: 0,
       totalVolume: 0
     })
-    onStartWorkout(newWorkout)
   }
 
   const formattedDate = now.toLocaleDateString('en-US', {
@@ -130,6 +131,34 @@ export default function HomeScreen({ onNavigate, onStartWorkout }: HomeScreenPro
             {item.label}
           </button>
         ))}
+
+        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+          <p style={{ fontSize: '13px', color: 'var(--color-text-tertiary)', margin: '0 16px' }}>
+            Signed in as {username}
+          </p>
+          <button
+            onClick={() => {
+              setMenuOpen(false)
+              onLogout()
+            }}
+            style={{
+              background: 'none',
+              border: 'none',
+              textAlign: 'left',
+              padding: '12px 16px',
+              fontSize: '16px',
+              color: 'var(--color-text-secondary)',
+              borderRadius: '10px',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '12px'
+            }}
+          >
+            <LogOut size={18} />
+            Log Out
+          </button>
+        </div>
       </div>
 
       {/* Top bar */}

@@ -1,4 +1,5 @@
-import type { UserProfile } from '../types'
+import { api } from '../api'
+import type { UserProfile, UserSettings, BodyMetrics, ActiveSession } from '../types'
 
 export function calculateAge(dateOfBirth: string): number {
   return Math.floor(
@@ -7,13 +8,20 @@ export function calculateAge(dateOfBirth: string): number {
   )
 }
 
-export function saveProfile(profile: UserProfile): void {
-  localStorage.setItem('userProfile', JSON.stringify(profile))
+export async function saveProfile(profile: UserProfile): Promise<void> {
+  await api('PUT', '/profile', profile)
 }
 
-export function loadProfile(): UserProfile | null {
-  const saved = localStorage.getItem('userProfile')
-  return saved ? JSON.parse(saved) : null
+export async function loadProfile(): Promise<UserProfile | null> {
+  return api<UserProfile | null>('GET', '/profile')
+}
+
+export async function saveSettings(settings: UserSettings): Promise<void> {
+  await api('PUT', '/settings', settings)
+}
+
+export async function loadSettings(): Promise<UserSettings | null> {
+  return api<UserSettings | null>('GET', '/settings')
 }
 
 export function heightToFeetInches(totalInches: number): { feet: number, inches: number } {
@@ -27,19 +35,29 @@ export function feetInchesToHeight(feet: number, inches: number): number {
   return (feet * 12) + inches
 }
 
-export function saveBodyMetrics(entry: BodyMetrics): void {
-  const existing = loadAllBodyMetrics()
-  existing.push(entry)
-  localStorage.setItem('bodyMetrics', JSON.stringify(existing))
+export async function saveBodyMetrics(entry: Omit<BodyMetrics, 'id'>): Promise<BodyMetrics> {
+  return api<BodyMetrics>('POST', '/body-metrics', entry)
 }
 
-export function loadAllBodyMetrics(): BodyMetrics[] {
-  const saved = localStorage.getItem('bodyMetrics')
-  return saved ? JSON.parse(saved) : []
+// newest first
+export async function loadAllBodyMetrics(): Promise<BodyMetrics[]> {
+  return api<BodyMetrics[]>('GET', '/body-metrics')
 }
 
-export function loadLatestBodyMetrics(): BodyMetrics | null {
-  const all = loadAllBodyMetrics()
-  if (all.length === 0) return null
-  return all.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0]
+export async function loadLatestBodyMetrics(): Promise<BodyMetrics | null> {
+  const all = await loadAllBodyMetrics()
+  return all[0] ?? null
+}
+
+export function saveActiveSession(session: ActiveSession): void {
+  localStorage.setItem('activeSession', JSON.stringify(session))
+}
+
+export function loadActiveSession(): ActiveSession | null {
+  const saved = localStorage.getItem('activeSession')
+  return saved ? JSON.parse(saved) : null
+}
+
+export function clearActiveSession(): void {
+  localStorage.removeItem('activeSession')
 }

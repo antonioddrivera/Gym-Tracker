@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import type { AppView, BodyMetrics } from '../types'
 import { loadProfile, saveBodyMetrics, loadLatestBodyMetrics } from '../utils'
 import Screen from '../components/Screen'
@@ -26,27 +26,36 @@ const inputStyle = {
 }
 
 export default function WeightCheckin({ onNavigate }: WeightCheckinProps) {
-  const profile = loadProfile()
-  const latest = loadLatestBodyMetrics()
-  const preferredUnit = profile?.weightUnit ?? 'lbs'
-
-  const [weight, setWeight] = useState<number | null>(latest?.weight ?? null)
-  const [weightUnit, setWeightUnit] = useState<'lbs' | 'kg'>(latest?.weightUnit ?? preferredUnit)
+  const [latest, setLatest] = useState<BodyMetrics | null>(null)
+  const [weight, setWeight] = useState<number | null>(null)
+  const [weightUnit, setWeightUnit] = useState<'lbs' | 'kg'>('lbs')
   const [notes, setNotes] = useState('')
   const [saved, setSaved] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
 
-  const handleSave = () => {
+  useEffect(() => {
+    Promise.all([loadProfile(), loadLatestBodyMetrics()]).then(([profile, last]) => {
+      setLatest(last)
+      setWeight(last?.weight ?? null)
+      setWeightUnit(last?.weightUnit ?? profile?.weightUnit ?? 'lbs')
+    }).catch(err => console.error('Failed to load weight data', err))
+  }, [])
+
+  const handleSave = async () => {
     if (!weight) return
-    const entry: BodyMetrics = {
-      id: Date.now(),
-      date: new Date().toISOString().split('T')[0],
-      weight,
-      weightUnit,
-      notes: notes.trim() || undefined
+    setSaveError(null)
+    try {
+      await saveBodyMetrics({
+        date: new Date().toISOString().split('T')[0],
+        weight,
+        weightUnit,
+        notes: notes.trim() || undefined
+      })
+      setSaved(true)
+      setTimeout(() => onNavigate('home'), 1000)
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Failed to save weight')
     }
-    saveBodyMetrics(entry)
-    setSaved(true)
-    setTimeout(() => onNavigate('home'), 1000)
   }
 
   return (
@@ -116,6 +125,9 @@ export default function WeightCheckin({ onNavigate }: WeightCheckinProps) {
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        {saveError && (
+          <p style={{ fontSize: '14px', color: '#f44336', margin: 0, textAlign: 'center' }}>{saveError}</p>
+        )}
         <PrimaryButton
           onClick={handleSave}
           disabled={!weight || saved}

@@ -90,3 +90,11 @@ export type AppView =
   | 'weight-checkin'
   | 'body-metrics'
   | 'settings'
+// in-progress workout, saved so it survives the browser reloading the page
+export interface ActiveSession {
+  currentView: AppView
+  activeWorkout: Workout
+  pendingSets: Set[]
+  activeExercise: Exercise | null
+  workoutStartTime: number | null
+}

@@ -14,8 +14,9 @@ export default function BodyMetricsPage({ onNavigate }: BodyMetricsPageProps) {
   const [entries, setEntries] = useState<BodyMetrics[]>([])
 
   useEffect(() => {
-    const all = loadAllBodyMetrics()
-    setEntries(all.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()))
+    loadAllBodyMetrics()  // already newest first
+      .then(setEntries)
+      .catch(err => console.error('Failed to load body metrics', err))
   }, [])
 
   return (

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout, Set, Exercise } from '../types'
-import { db } from '../db/index'
+import { getExercisesByIds } from '../db/queries'
 import ConfirmModal from '../components/ConfirmModal'
 
 interface CurrentWorkoutProps {
@@ -47,7 +47,7 @@ export default function CurrentWorkout({
     if (exerciseIds.length === 0) return
 
     const load = async () => {
-      const exercises = await db.exercises.bulkGet(exerciseIds)
+      const exercises = await getExercisesByIds(exerciseIds)
       const map: Record<number, Exercise> = {}
       exercises.forEach(e => {
         if (e?.id) map[e.id] = e

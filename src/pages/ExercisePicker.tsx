@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout, Exercise, Set } from '../types'
-import { getExercisesBySplit, getAllExercises, getLastSetForExerciseInSplit } from '../db/queries'
+import { getExercisesBySplit, getAllExercises, getLastSetsForSplit } from '../db/queries'
 import Screen from '../components/Screen'
 import PageHeader from '../components/PageHeader'
 
@@ -49,13 +49,7 @@ export default function ExercisePicker({
       setExpandedOtherGroups(defaultExpandedOther)
 
       // load last set for each exercise
-      const map: LastSetMap = {}
-      for (const exercise of [...split, ...other]) {
-        if (!exercise.id) continue
-        const last = await getLastSetForExerciseInSplit(exercise.id, workout.workoutSplit)
-        map[exercise.id] = last
-      }
-      setLastSets(map)
+      setLastSets(await getLastSetsForSplit(workout.workoutSplit))
     }
 
     load()

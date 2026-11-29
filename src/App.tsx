@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
 import type { AppView, Workout, Set, Exercise } from './types'
-import { seedIfEmpty , getAllWorkouts} from './db/queries'
-import { db } from './db/index'
+import { getAllWorkouts } from './db/queries'
+import { saveActiveSession, loadActiveSession, clearActiveSession } from './utils'
+import { getCurrentUser, logout, setUnauthorizedHandler, type User } from './api'
+import { findLocalData, importLocalData, markLocalDataHandled } from './db/localImport'
+import Login from './pages/Login'
+import ConfirmModal from './components/ConfirmModal'
 import HomeScreen from './pages/HomeScreen'
 import CurrentWorkout from './pages/CurrentWorkout'
 import ExercisePicker from './pages/ExercisePicker'
@@ -15,18 +19,63 @@ import BodyMetricsPage from './pages/BodyMetricsPage'
 import Settings from './pages/Settings'
 
 export default function App() {
-  const [currentView, setCurrentView] = useState<AppView>('home')
-  const [activeWorkout, setActiveWorkout] = useState<Workout | null>(null)
-  const [pendingSets, setPendingSets] = useState<Set[]>([])
-  const [activeExercise, setActiveExercise] = useState<Exercise | null>(null)
-  const [workoutStartTime, setWorkoutStartTime] = useState<number | null>(null)
+  // restore an in-progress workout if the browser reloaded the page (e.g. phone was locked)
+  const [savedSession] = useState(loadActiveSession)
+  const [currentView, setCurrentView] = useState<AppView>(savedSession?.currentView ?? 'home')
+  const [activeWorkout, setActiveWorkout] = useState<Workout | null>(savedSession?.activeWorkout ?? null)
+  const [pendingSets, setPendingSets] = useState<Set[]>(savedSession?.pendingSets ?? [])
+  const [activeExercise, setActiveExercise] = useState<Exercise | null>(savedSession?.activeExercise ?? null)
+  const [workoutStartTime, setWorkoutStartTime] = useState<number | null>(savedSession?.workoutStartTime ?? null)
   const [workouts, setWorkouts] = useState<Workout[]>([])
   const [selectedWorkoutId, setSelectedWorkoutId] = useState<number | null>(null)
 
+  // undefined = still checking the session, null = logged out
+  const [user, setUser] = useState<User | null | undefined>(undefined)
+  const [localDataSummary, setLocalDataSummary] = useState<string | null>(null)
+  const [importMessage, setImportMessage] = useState<string | null>(null)
+
   useEffect(() => {
-    seedIfEmpty()
-    getAllWorkouts().then(setWorkouts)
+    setUnauthorizedHandler(() => setUser(null))
+    getCurrentUser().then(setUser).catch(() => setUser(null))
   }, [])
+
+  useEffect(() => {
+    if (!user) return
+    getAllWorkouts().then(setWorkouts).catch(err => console.error('Failed to load workouts', err))
+    // offer to move data this device stored before the server existed
+    findLocalData().then(setLocalDataSummary)
+  }, [user])
+
+  const handleImport = async () => {
+    setLocalDataSummary(null)
+    try {
+      const counts = await importLocalData()
+      setImportMessage(`Imported ${counts.workouts} workouts, ${counts.sets} sets and ${counts.bodyMetrics} weigh-ins.`)
+      getAllWorkouts().then(setWorkouts)
+    } catch (err) {
+      setImportMessage(`Import failed: ${err instanceof Error ? err.message : 'unknown error'}. It will be offered again next time.`)
+    }
+  }
+
+  const handleSkipImport = () => {
+    markLocalDataHandled()
+    setLocalDataSummary(null)
+  }
+
+  const handleLogout = async () => {
+    await logout().catch(() => {})
+    setWorkouts([])
+    setUser(null)
+  }
+
+  // keep the in-progress workout saved so it survives reloads
+  useEffect(() => {
+    if (activeWorkout) {
+      saveActiveSession({ currentView, activeWorkout, pendingSets, activeExercise, workoutStartTime })
+    } else {
+      clearActiveSession()
+    }
+  }, [currentView, activeWorkout, pendingSets, activeExercise, workoutStartTime])
 
   const handleStartWorkout = (workout: Workout) => {
     setActiveWorkout(workout)
@@ -36,10 +85,8 @@ export default function App() {
     setCurrentView('current-workout')
   }
 
-  const handleCancelWorkout = async () => {
-    if (activeWorkout?.id) {
-      await db.workouts.delete(activeWorkout.id)
-    }
+  // nothing is saved on the server until the workout is finished, so cancelling only clears it here
+  const handleCancelWorkout = () => {
     setActiveWorkout(null)
     setPendingSets([])
     setActiveExercise(null)
@@ -56,12 +103,36 @@ export default function App() {
     setCurrentView('home')
   }
 
+  if (user === undefined) return null
+
+  if (user === null) return <Login onLoggedIn={setUser} />
+
   return (
     <div>
+      {localDataSummary && (
+        <ConfirmModal
+          message={`This device has data saved from before you had an account: ${localDataSummary}. Import it into ${user.username}'s account?`}
+          confirmLabel="Import"
+          cancelLabel="Don't import"
+          onConfirm={handleImport}
+          onCancel={handleSkipImport}
+          destructive={false}
+        />
+      )}
+      {importMessage && (
+        <ConfirmModal
+          message={importMessage}
+          confirmLabel="OK"
+          onConfirm={() => setImportMessage(null)}
+          destructive={false}
+        />
+      )}
       {currentView === 'home' && (
         <HomeScreen
           onNavigate={setCurrentView}
           onStartWorkout={handleStartWorkout}
+          username={user.username}
+          onLogout={handleLogout}
         />
       )}
       {currentView === 'current-workout' && (
