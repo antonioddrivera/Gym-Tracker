@@ -1,6 +1,6 @@
 # systemd unit for the Gym Tracker server.
 # Install: sudo cp deploy/gym-tracker.service /etc/systemd/system/ && sudo systemctl enable --now gym-tracker
-# Caddy proxies to it: reverse_proxy localhost:3000
+# Nginx Proxy Manager forwards to it: http://192.168.60.105:3000
 [Unit]
 Description=Gym Tracker
 After=network.target
@@ -9,7 +9,7 @@ After=network.target
 User=emcean
 WorkingDirectory=/home/emcean/Gym-Tracker
 Environment=PORT=3000
-Environment=HOST=127.0.0.1
+Environment=HOST=0.0.0.0
 Environment=DB_PATH=/home/emcean/Gym-Tracker/data/gym.db
 # Node is installed with nvm; update this path after upgrading Node
 ExecStart=/home/emcean/.nvm/versions/node/v24.15.0/bin/node server/index.ts
