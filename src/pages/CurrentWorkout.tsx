@@ -3,6 +3,7 @@ import type { AppView, Workout, Set, Exercise } from '../types'
 import { getExercisesByIds, getLastWorkoutForSplit } from '../db/queries'
 import { formatWorkoutDate } from '../utils'
 import ConfirmModal from '../components/ConfirmModal'
+import { Trash2 } from 'lucide-react'
 
 interface CurrentWorkoutProps {
   onNavigate: (view: AppView) => void
@@ -10,6 +11,8 @@ interface CurrentWorkoutProps {
   pendingSets: Set[]
   workoutStartTime: number | null
   onCancelWorkout: () => void
+  onOpenExercise: (exercise: Exercise) => void
+  onDeleteExercise: (exerciseId: number) => void
 }
 
 function formatElapsed(ms: number): string {
@@ -42,10 +45,13 @@ export default function CurrentWorkout({
   workout,
   pendingSets,
   workoutStartTime,
-  onCancelWorkout
+  onCancelWorkout,
+  onOpenExercise,
+  onDeleteExercise
 }: CurrentWorkoutProps) {
   const [elapsed, setElapsed] = useState(0)
   const [showCancel, setShowCancel] = useState(false)
+  const [exerciseToDelete, setExerciseToDelete] = useState<number | null>(null)
   const [exerciseMap, setExerciseMap] = useState<Record<number, Exercise>>({})
   const [previous, setPrevious] = useState<{ workout: Workout, sets: Set[] } | null>(null)
 
@@ -97,9 +103,23 @@ export default function CurrentWorkout({
     <div style={{
       display: 'flex',
       flexDirection: 'column',
-      minHeight: '100dvh',
+      height: '100dvh',     // fixed to the screen: only the exercise list scrolls
+      overflow: 'hidden',
       boxSizing: 'border-box'
     }}>
+
+      {exerciseToDelete !== null && (
+        <ConfirmModal
+          message={`Remove ${exerciseMap[exerciseToDelete]?.name ?? 'this exercise'} and all its sets from this workout?`}
+          confirmLabel="Remove"
+          cancelLabel="Keep"
+          onConfirm={() => {
+            onDeleteExercise(exerciseToDelete)
+            setExerciseToDelete(null)
+          }}
+          onCancel={() => setExerciseToDelete(null)}
+        />
+      )}
 
       {showCancel && (
         <ConfirmModal
@@ -215,6 +235,7 @@ export default function CurrentWorkout({
       {/* Exercise blocks */}
       <div style={{
         flex: 1,
+        minHeight: 0,
         padding: '0 24px',
         display: 'flex',
         flexDirection: 'column',
@@ -244,8 +265,9 @@ export default function CurrentWorkout({
             return (
               <div
                 key={exerciseId}
-                onClick={() => onNavigate('active-set')}
+                onClick={() => exercise && onOpenExercise(exercise)}
                 style={{
+                  flexShrink: 0,
                   background: 'var(--color-background-secondary)',
                   borderRadius: '12px',
                   padding: '16px',
@@ -273,27 +295,47 @@ export default function CurrentWorkout({
                       {exercise?.equipment} — {exercise?.muscleGroup}
                     </span>
                   </div>
-                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
-                    <span style={{
-                      fontSize: '13px',
-                      color: 'var(--color-text-secondary)'
-                    }}>
-                      {exerciseVolume.toLocaleString()} lbs
-                    </span>
-                    {previous && (
-                      previousVolumeByExercise[exerciseId] !== undefined ? (
-                        <span style={{ display: 'flex', gap: '6px', alignItems: 'baseline' }}>
-                          <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
-                            last {previousVolumeByExercise[exerciseId].toLocaleString()}
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '4px' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+                      <span style={{
+                        fontSize: '13px',
+                        color: 'var(--color-text-secondary)'
+                      }}>
+                        {exerciseVolume.toLocaleString()} lbs
+                      </span>
+                      {previous && (
+                        previousVolumeByExercise[exerciseId] !== undefined ? (
+                          <span style={{ display: 'flex', gap: '6px', alignItems: 'baseline' }}>
+                            <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
+                              last {previousVolumeByExercise[exerciseId].toLocaleString()}
+                            </span>
+                            <VolumeChange current={exerciseVolume} previous={previousVolumeByExercise[exerciseId]} />
                           </span>
-                          <VolumeChange current={exerciseVolume} previous={previousVolumeByExercise[exerciseId]} />
-                        </span>
-                      ) : (
-                        <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
-                          not done last time
-                        </span>
-                      )
-                    )}
+                        ) : (
+                          <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
+                            not done last time
+                          </span>
+                        )
+                      )}
+                    </div>
+                    <button
+                      aria-label={`Remove ${exercise?.name ?? 'exercise'}`}
+                      onClick={e => {
+                        e.stopPropagation()  // don't also open the exercise
+                        setExerciseToDelete(exerciseId)
+                      }}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        padding: '2px',
+                        marginRight: '-4px',
+                        cursor: 'pointer',
+                        color: 'var(--color-text-tertiary)',
+                        display: 'flex'
+                      }}
+                    >
+                      <Trash2 size={18} />
+                    </button>
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>

@@ -94,6 +94,20 @@ export default function App() {
     setCurrentView('home')
   }
 
+  // remove a set and renumber the rest of that exercise's sets
+  const handleDeleteSet = (deleted: Set) => {
+    setPendingSets(prev => {
+      let setNumber = 0
+      return prev
+        .filter(s => s.id !== deleted.id)
+        .map(s => s.exerciseId === deleted.exerciseId ? { ...s, setNumber: ++setNumber } : s)
+    })
+  }
+
+  const handleDeleteExercise = (exerciseId: number) => {
+    setPendingSets(prev => prev.filter(s => s.exerciseId !== exerciseId))
+  }
+
   const handleFinishWorkout = (savedWorkout: Workout) => {
     setWorkouts(prev => [savedWorkout, ...prev])
     setActiveWorkout(null)
@@ -143,6 +157,11 @@ export default function App() {
           pendingSets={pendingSets}
           workoutStartTime={workoutStartTime}
           onCancelWorkout={handleCancelWorkout}
+          onOpenExercise={(exercise) => {
+            setActiveExercise(exercise)
+            setCurrentView('active-set')
+          }}
+          onDeleteExercise={handleDeleteExercise}
         />
       )}
       {currentView === 'exercise-picker' && (
@@ -168,6 +187,7 @@ export default function App() {
               prev.map(s => s.id === updatedSet.id ? updatedSet : s)
             )
           }}
+          onDeleteSet={handleDeleteSet}
         />
       )}
       {currentView === 'workout-recap' && (

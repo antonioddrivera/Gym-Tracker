@@ -4,6 +4,7 @@ import { getLastSetForExerciseInSplit, getLastWorkoutForSplit } from '../db/quer
 import { formatWorkoutDate } from '../utils'
 import Screen from '../components/Screen'
 import PageHeader from '../components/PageHeader'
+import { X } from 'lucide-react'
 
 interface ActiveSetProps {
   onNavigate: (view: AppView) => void
@@ -13,6 +14,7 @@ interface ActiveSetProps {
   pendingSets: Set[]
   onAddSet: (set: Set) => void
   onUpdateSet: (set: Set) => void
+  onDeleteSet: (set: Set) => void
 }
 
 const REPS_OPTIONS = Array.from({ length: 50 }, (_, i) => i + 1)
@@ -259,7 +261,8 @@ export default function ActiveSet({
   workout,
   pendingSets,
   onAddSet,
-  onUpdateSet
+  onUpdateSet,
+  onDeleteSet
 }: ActiveSetProps) {
   const [weight, setWeight] = useState(45)
   const [reps, setReps] = useState(10)
@@ -271,6 +274,7 @@ export default function ActiveSet({
 
   const exerciseSets = pendingSets.filter(s => s.exerciseId === exercise?.id)
   const totalVolume = exerciseSets.reduce((sum, s) => sum + s.volume, 0)
+  const compact = exerciseSets.length > 4  // shrink rows so more fit before the list has to scroll
 
   useEffect(() => {
     if (!exercise?.id || !workout) return
@@ -326,6 +330,11 @@ export default function ActiveSet({
     }
   }
 
+  const handleDeleteSet = (set: Set) => {
+    if (editingSetId === set.id) setEditingSetId(null)
+    onDeleteSet(set)
+  }
+
   const handleEditSet = (set: Set) => {
     setWeight(set.weight)
     setReps(set.reps)
@@ -336,8 +345,8 @@ export default function ActiveSet({
     background: 'var(--color-background-secondary)',
     border: '1px solid var(--color-border-tertiary)',
     borderRadius: '12px',
-    padding: '16px',
-    fontSize: '36px',
+    padding: '12px',
+    fontSize: '32px',
     fontWeight: '500',
     color: 'var(--color-text-primary)',
     cursor: 'pointer',
@@ -353,7 +362,7 @@ export default function ActiveSet({
   }
 
   return (
-    <Screen>
+    <Screen fitScreen gap={16}>
       {showRepsWheel && (
         <WheelPicker
           options={REPS_OPTIONS}
@@ -382,7 +391,7 @@ export default function ActiveSet({
 
       {/* Last time this exercise was done, for reference */}
       {lastSession && lastSession.sets.length > 0 && (
-        <div style={{ textAlign: 'left', marginTop: '-12px' }}>
+        <div style={{ textAlign: 'left', marginTop: '-8px' }}>
           <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', margin: 0 }}>
             Last {lastSession.workout.workoutSplit} day · {formatWorkoutDate(lastSession.workout.date)}
           </p>
@@ -417,9 +426,16 @@ export default function ActiveSet({
         </span>
       </div>
 
-      {/* Completed sets */}
-      {exerciseSets.length > 0 && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      {/* Completed sets: this list scrolls on its own so the controls below always stay on screen */}
+      <div style={{
+        flex: 1,
+        minHeight: 0,
+        overflowY: 'auto',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: compact ? '4px' : '8px'
+      }}>
+        {exerciseSets.length > 0 && (
           <p style={{
             fontSize: '11px',
             color: 'var(--color-text-tertiary)',
@@ -429,41 +445,59 @@ export default function ActiveSet({
           }}>
             Sets — {totalVolume.toLocaleString()} lbs total
           </p>
-          {exerciseSets.map((set, index) => (
-            <div
-              key={set.id}
-              onClick={() => handleEditSet(set)}
+        )}
+        {exerciseSets.map((set, index) => (
+          <div
+            key={set.id}
+            onClick={() => handleEditSet(set)}
+            style={{
+              flexShrink: 0,
+              background: editingSetId === set.id
+                ? 'var(--color-background-info)'
+                : 'var(--color-background-secondary)',
+              borderRadius: '10px',
+              padding: compact ? '6px 8px 6px 12px' : '10px 8px 10px 16px',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              cursor: 'pointer',
+              border: editingSetId === set.id
+                ? '1px solid var(--color-border-info)'
+                : '1px solid transparent'
+            }}
+          >
+            <span style={{ fontSize: compact ? '12px' : '13px', color: 'var(--color-text-secondary)', width: '44px' }}>
+              Set {index + 1}
+            </span>
+            <span style={{ flex: 1, textAlign: 'center', fontSize: compact ? '14px' : '15px', fontWeight: '500', color: 'var(--color-text-primary)' }}>
+              {set.reps} x {set.weight} lbs
+            </span>
+            <span style={{ fontSize: compact ? '12px' : '13px', color: 'var(--color-text-secondary)' }}>
+              {set.volume.toLocaleString()} lbs
+            </span>
+            <button
+              aria-label={`Delete set ${index + 1}`}
+              onClick={e => {
+                e.stopPropagation()  // don't also start editing this set
+                handleDeleteSet(set)
+              }}
               style={{
-                background: editingSetId === set.id
-                  ? 'var(--color-background-info)'
-                  : 'var(--color-background-secondary)',
-                borderRadius: '10px',
-                padding: '12px 16px',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
+                background: 'none',
+                border: 'none',
+                padding: '4px',
                 cursor: 'pointer',
-                border: editingSetId === set.id
-                  ? '1px solid var(--color-border-info)'
-                  : 'none'
+                color: 'var(--color-text-tertiary)',
+                display: 'flex'
               }}
             >
-              <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-                Set {index + 1}
-              </span>
-              <span style={{ fontSize: '15px', fontWeight: '500', color: 'var(--color-text-primary)' }}>
-                {set.reps} x {set.weight} lbs
-              </span>
-              <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-                {set.volume.toLocaleString()} lbs
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
+              <X size={compact ? 16 : 18} />
+            </button>
+          </div>
+        ))}
+      </div>
 
       {/* Input controls */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', flex: 1 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
 
         {/* Reps */}
         <div>
@@ -488,7 +522,7 @@ export default function ActiveSet({
             <label style={{
               display: 'flex',
               alignItems: 'center',
-              gap: '6px',
+              gap: '4px',
               fontSize: '13px',
               color: fineAdjusted
                 ? 'var(--color-text-primary)'
@@ -500,8 +534,9 @@ export default function ActiveSet({
                 type="checkbox"
                 checked={fineAdjusted}
                 onChange={e => handleFineToggle(e.target.checked)}
+                style={{ margin: 0 }}
               />
-              +2.5 lb
+              +2.5
             </label>
           </div>
           <button
