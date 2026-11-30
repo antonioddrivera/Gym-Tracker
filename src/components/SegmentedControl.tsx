@@ -31,7 +31,7 @@ export default function SegmentedControl<T extends string | number>({
             style={{
               flex: 1,
               background: active ? 'var(--color-background-primary)' : 'transparent',
-              border: active ? '0.5px solid var(--color-border-tertiary)' : 'none',
+              border: active ? '1px solid var(--color-border-tertiary)' : 'none',
               borderRadius: '6px',
               padding: '8px 4px',
               fontSize: '13px',

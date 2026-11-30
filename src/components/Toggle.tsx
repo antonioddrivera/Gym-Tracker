@@ -12,7 +12,7 @@ export default function Toggle({ value, onChange, label, isLast = false }: Toggl
       justifyContent: 'space-between',
       alignItems: 'center',
       padding: '14px 0',
-      borderBottom: isLast ? 'none' : '0.5px solid var(--color-border-tertiary)'
+      borderBottom: isLast ? 'none' : '1px solid var(--color-border-tertiary)'
     }}>
       <span style={{
         fontSize: '15px',
@@ -27,7 +27,7 @@ export default function Toggle({ value, onChange, label, isLast = false }: Toggl
           height: '26px',
           borderRadius: '13px',
           background: value ? 'var(--color-text-primary)' : 'var(--color-background-secondary)',
-          border: '0.5px solid var(--color-border-tertiary)',
+          border: '1px solid var(--color-border-tertiary)',
           cursor: 'pointer',
           position: 'relative',
           transition: 'background 0.2s ease',

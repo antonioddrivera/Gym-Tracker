@@ -22,7 +22,7 @@ export default function PrimaryButton({
         width: '100%',
         padding: '14px',
         background: color ?? 'var(--color-text-primary)',
-        color: 'var(--color-background-primary)',
+        color: 'var(--color-text-on-primary)',
         border: 'none',
         borderRadius: '12px',
         fontSize: '16px',

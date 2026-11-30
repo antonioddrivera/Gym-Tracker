@@ -12,7 +12,7 @@ export default function SecondaryButton({ onClick, children }: SecondaryButtonPr
         padding: '14px',
         background: 'transparent',
         color: 'var(--color-text-secondary)',
-        border: '0.5px solid var(--color-border-tertiary)',
+        border: '1px solid var(--color-border-tertiary)',
         borderRadius: '12px',
         fontSize: '16px',
         cursor: 'pointer'

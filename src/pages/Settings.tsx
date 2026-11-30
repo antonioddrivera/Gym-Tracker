@@ -131,7 +131,7 @@ export default function Settings({ onNavigate }: SettingsProps) {
                 style={{
                   flex: 1,
                   background: defaultRestTimer === null ? 'var(--color-background-primary)' : 'transparent',
-                  border: defaultRestTimer === null ? '0.5px solid var(--color-border-tertiary)' : 'none',
+                  border: defaultRestTimer === null ? '1px solid var(--color-border-tertiary)' : 'none',
                   borderRadius: '6px',
                   padding: '8px 4px',
                   fontSize: '13px',
@@ -149,7 +149,7 @@ export default function Settings({ onNavigate }: SettingsProps) {
                   style={{
                     flex: 1,
                     background: defaultRestTimer === s ? 'var(--color-background-primary)' : 'transparent',
-                    border: defaultRestTimer === s ? '0.5px solid var(--color-border-tertiary)' : 'none',
+                    border: defaultRestTimer === s ? '1px solid var(--color-border-tertiary)' : 'none',
                     borderRadius: '6px',
                     padding: '8px 4px',
                     fontSize: '13px',

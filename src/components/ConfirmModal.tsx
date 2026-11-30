@@ -52,7 +52,7 @@ export default function ConfirmModal({
               width: '100%',
               padding: '14px',
               background: destructive ? '#f44336' : 'var(--color-text-primary)',
-              color: destructive ? '#fff' : 'var(--color-background-primary)',
+              color: destructive ? '#fff' : 'var(--color-text-on-primary)',
               border: 'none',
               borderRadius: '12px',
               fontSize: '16px',
@@ -70,7 +70,7 @@ export default function ConfirmModal({
               padding: '14px',
               background: 'transparent',
               color: 'var(--color-text-secondary)',
-              border: '0.5px solid var(--color-border-tertiary)',
+              border: '1px solid var(--color-border-tertiary)',
               borderRadius: '12px',
               fontSize: '16px',
               cursor: 'pointer'

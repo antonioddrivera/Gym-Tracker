@@ -133,6 +133,7 @@ export default function App() {
           onStartWorkout={handleStartWorkout}
           username={user.username}
           onLogout={handleLogout}
+          workouts={workouts}
         />
       )}
       {currentView === 'current-workout' && (

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import type { AppView, Exercise, Set, Workout } from '../types'
-import { getLastSetForExerciseInSplit } from '../db/queries'
+import { getLastSetForExerciseInSplit, getLastWorkoutForSplit } from '../db/queries'
+import { formatWorkoutDate } from '../utils'
 import Screen from '../components/Screen'
 import PageHeader from '../components/PageHeader'
 
@@ -107,7 +108,7 @@ function WheelPicker({
                   background: typing
                     ? 'var(--color-background-secondary)'
                     : 'transparent',
-                  border: '0.5px solid var(--color-border-tertiary)',
+                  border: '1px solid var(--color-border-tertiary)',
                   borderRadius: '8px',
                   padding: '6px 14px',
                   fontSize: '13px',
@@ -122,7 +123,7 @@ function WheelPicker({
               onClick={onClose}
               style={{
                 background: 'var(--color-text-primary)',
-                color: 'var(--color-background-primary)',
+                color: 'var(--color-text-on-primary)',
                 border: 'none',
                 borderRadius: '8px',
                 padding: '6px 16px',
@@ -152,7 +153,7 @@ function WheelPicker({
                 fontWeight: '500',
                 textAlign: 'center',
                 background: 'var(--color-background-secondary)',
-                border: '0.5px solid var(--color-border-tertiary)',
+                border: '1px solid var(--color-border-tertiary)',
                 borderRadius: '12px',
                 color: 'var(--color-text-primary)',
                 outline: 'none',
@@ -166,7 +167,7 @@ function WheelPicker({
                 marginTop: '12px',
                 padding: '14px',
                 background: 'var(--color-text-primary)',
-                color: 'var(--color-background-primary)',
+                color: 'var(--color-text-on-primary)',
                 border: 'none',
                 borderRadius: '12px',
                 fontSize: '16px',
@@ -266,6 +267,7 @@ export default function ActiveSet({
   const [editingSetId, setEditingSetId] = useState<number | null>(null)
   const [showWeightWheel, setShowWeightWheel] = useState(false)
   const [showRepsWheel, setShowRepsWheel] = useState(false)
+  const [lastSession, setLastSession] = useState<{ workout: Workout, sets: Set[] } | null>(null)
 
   const exerciseSets = pendingSets.filter(s => s.exerciseId === exercise?.id)
   const totalVolume = exerciseSets.reduce((sum, s) => sum + s.volume, 0)
@@ -280,6 +282,14 @@ export default function ActiveSet({
       }
     }
     load()
+  }, [exercise, workout])
+
+  useEffect(() => {
+    if (!exercise?.id || !workout) return
+    getLastWorkoutForSplit(workout.workoutSplit).then(last => {
+      const sets = last?.sets.filter(s => s.exerciseId === exercise.id) ?? []
+      setLastSession(last && sets.length > 0 ? { workout: last.workout, sets } : null)
+    })
   }, [exercise, workout])
 
   const handleFineToggle = (checked: boolean) => {
@@ -324,7 +334,7 @@ export default function ActiveSet({
 
   const valueButtonStyle = {
     background: 'var(--color-background-secondary)',
-    border: '0.5px solid var(--color-border-tertiary)',
+    border: '1px solid var(--color-border-tertiary)',
     borderRadius: '12px',
     padding: '16px',
     fontSize: '36px',
@@ -369,6 +379,21 @@ export default function ActiveSet({
         title={exercise?.name ?? 'Add Set'}
         onBack={() => onNavigate('current-workout')}
       />
+
+      {/* Last time this exercise was done, for reference */}
+      {lastSession && lastSession.sets.length > 0 && (
+        <div style={{ textAlign: 'left', marginTop: '-12px' }}>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', margin: 0 }}>
+            Last {lastSession.workout.workoutSplit} day · {formatWorkoutDate(lastSession.workout.date)}
+          </p>
+          <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', margin: '2px 0 0' }}>
+            {lastSession.sets.map(s => `${s.reps}×${s.weight % 1 === 0 ? s.weight : s.weight.toFixed(1)}`).join('  ·  ')} {lastSession.sets[0].weightUnit}
+          </p>
+          <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', margin: '2px 0 0' }}>
+            {lastSession.sets.reduce((sum, s) => sum + s.volume, 0).toLocaleString()} {lastSession.sets[0].weightUnit} total volume
+          </p>
+        </div>
+      )}
 
       {/* Exercise meta */}
       <div style={{ display: 'flex', gap: '8px' }}>
@@ -497,7 +522,7 @@ export default function ActiveSet({
             width: '100%',
             padding: '14px',
             background: 'var(--color-text-primary)',
-            color: 'var(--color-background-primary)',
+            color: 'var(--color-text-on-primary)',
             border: 'none',
             borderRadius: '12px',
             fontSize: '16px',
@@ -514,7 +539,7 @@ export default function ActiveSet({
             padding: '14px',
             background: 'transparent',
             color: 'var(--color-text-secondary)',
-            border: '0.5px solid var(--color-border-tertiary)',
+            border: '1px solid var(--color-border-tertiary)',
             borderRadius: '12px',
             fontSize: '16px',
             cursor: 'pointer'

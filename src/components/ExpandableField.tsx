@@ -18,7 +18,7 @@ export default function ExpandableField({
   return (
     <div style={{
       background: 'var(--color-background-secondary)',
-      border: '0.5px solid var(--color-border-tertiary)',
+      border: '1px solid var(--color-border-tertiary)',
       borderRadius: '10px',
       overflow: 'hidden'
     }}>

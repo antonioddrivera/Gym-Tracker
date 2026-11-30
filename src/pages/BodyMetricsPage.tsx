@@ -29,7 +29,7 @@ export default function BodyMetricsPage({ onNavigate }: BodyMetricsPageProps) {
             onClick={() => onNavigate('weight-checkin')}
             style={{
               background: 'none',
-              border: '0.5px solid var(--color-border-tertiary)',
+              border: '1px solid var(--color-border-tertiary)',
               borderRadius: '8px',
               padding: '6px 12px',
               fontSize: '13px',

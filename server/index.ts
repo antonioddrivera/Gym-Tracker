@@ -226,6 +226,29 @@ route('GET', /^\/api\/exercises$/, (req, res) => {
   sendJson(res, 200, rows.map(toExercise))
 })
 
+route('POST', /^\/api\/exercises$/, async (req, res) => {
+  const userId = requireUser(req)
+  const body = await readJson(req)
+  const name = str(body.name, 'name').trim()
+  const muscleGroup = str(body.muscleGroup, 'muscleGroup').trim()
+  const equipment = str(body.equipment, 'equipment').trim()
+  const workoutSplit = str(body.workoutSplit, 'workoutSplit').trim()
+  if (!name || !muscleGroup || !equipment || !workoutSplit) {
+    throw new HttpError(400, 'Name, muscle group, equipment and split are required')
+  }
+  const duplicate = db.prepare(`
+    SELECT 1 FROM exercises WHERE (user_id IS NULL OR user_id = ?) AND name = ? COLLATE NOCASE
+  `).get(userId, name)
+  if (duplicate) throw new HttpError(409, `"${name}" already exists`)
+
+  const result = db.prepare(`
+    INSERT INTO exercises (user_id, name, muscle_group, equipment, gif_url, workout_split)
+    VALUES (?, ?, ?, ?, NULL, ?)
+  `).run(userId, name, muscleGroup, equipment, workoutSplit)
+  const row = db.prepare(`SELECT ${EXERCISE_COLUMNS} FROM exercises WHERE id = ?`).get(Number(result.lastInsertRowid))
+  sendJson(res, 201, toExercise(row!))
+})
+
 // workouts
 
 route('GET', /^\/api\/workouts$/, (req, res) => {
@@ -273,6 +296,22 @@ route('DELETE', /^\/api\/workouts\/(\d+)$/, (req, res, [id]) => {
   getOwnedWorkout(userId, Number(id))
   db.prepare('DELETE FROM workouts WHERE id = ?').run(Number(id))  // sets cascade
   sendJson(res, 200, { ok: true })
+})
+
+// the most recent finished workout of a split with all of its sets, or null if there is none
+route('GET', /^\/api\/last-workout$/, (req, res, _params, url) => {
+  const userId = requireUser(req)
+  const split = url.searchParams.get('split') ?? ''
+  const workout = db.prepare(`
+    SELECT ${WORKOUT_COLUMNS} FROM workouts WHERE user_id = ? AND workout_split = ?
+    ORDER BY date DESC, id DESC LIMIT 1
+  `).get(userId, split)
+  if (!workout) {
+    sendJson(res, 200, null)
+    return
+  }
+  const sets = db.prepare(`SELECT ${SET_COLUMNS} FROM sets WHERE workout_id = ? ORDER BY set_number, id`).all(workout.id as number)
+  sendJson(res, 200, { workout, sets })
 })
 
 // last set of each exercise from the most recent workout of a split, keyed by exercise id

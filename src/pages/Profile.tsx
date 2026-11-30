@@ -31,7 +31,7 @@ const inputStyle = {
   padding: '12px 14px',
   fontSize: '15px',
   background: 'var(--color-background-primary)',
-  border: '0.5px solid var(--color-border-tertiary)',
+  border: '1px solid var(--color-border-tertiary)',
   borderRadius: '10px',
   color: 'var(--color-text-primary)',
   boxSizing: 'border-box' as const,

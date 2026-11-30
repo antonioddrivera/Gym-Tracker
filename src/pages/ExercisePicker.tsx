@@ -3,6 +3,7 @@ import type { AppView, Workout, Exercise, Set } from '../types'
 import { getExercisesBySplit, getAllExercises, getLastSetsForSplit } from '../db/queries'
 import Screen from '../components/Screen'
 import PageHeader from '../components/PageHeader'
+import CreateExerciseForm from '../components/CreateExerciseForm'
 
 interface ExercisePickerProps {
   onNavigate: (view: AppView) => void
@@ -22,6 +23,7 @@ export default function ExercisePicker({
   const [showOther, setShowOther] = useState(false)
   const [lastSets, setLastSets] = useState<LastSetMap>({})
   const [search, setSearch] = useState('')
+  const [creating, setCreating] = useState(false)
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({})
   const [expandedOtherGroups, setExpandedOtherGroups] = useState<Record<string, boolean>>({})
 
@@ -221,7 +223,7 @@ export default function ExercisePicker({
           padding: '12px 14px',
           fontSize: '15px',
           background: 'var(--color-background-secondary)',
-          border: '0.5px solid var(--color-border-tertiary)',
+          border: '1px solid var(--color-border-tertiary)',
           borderRadius: '10px',
           color: 'var(--color-text-primary)',
           boxSizing: 'border-box',
@@ -269,13 +271,22 @@ export default function ExercisePicker({
         </div>
 
         {/* Create custom exercise */}
+        {creating ? (
+          <CreateExerciseForm
+            defaultSplit={workout?.workoutSplit ?? 'Push'}
+            muscleGroups={[...new Set([...splitExercises, ...otherExercises].map(e => e.muscleGroup))].sort()}
+            onCreated={onSelectExercise}
+            onCancel={() => setCreating(false)}
+          />
+        ) : (
         <button
+          onClick={() => setCreating(true)}
           style={{
             width: '100%',
             marginTop: '12px',
             padding: '14px',
             background: 'transparent',
-            border: '0.5px solid var(--color-border-tertiary)',
+            border: '1px solid var(--color-border-tertiary)',
             borderRadius: '12px',
             fontSize: '15px',
             color: 'var(--color-text-secondary)',
@@ -284,6 +295,7 @@ export default function ExercisePicker({
         >
           + Create Custom Exercise
         </button>
+        )}
       </div>
     </Screen>
   )

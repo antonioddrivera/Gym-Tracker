@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout, Set, Exercise } from '../types'
-import { getExercisesByIds } from '../db/queries'
+import { getExercisesByIds, getLastWorkoutForSplit } from '../db/queries'
+import { formatWorkoutDate } from '../utils'
 import ConfirmModal from '../components/ConfirmModal'
 
 interface CurrentWorkoutProps {
@@ -22,6 +23,20 @@ function formatElapsed(ms: number): string {
   return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
+// change vs the previous workout, e.g. "+150" or "−200"; green when up, red when down
+function VolumeChange({ current, previous }: { current: number, previous: number }) {
+  const diff = current - previous
+  return (
+    <span style={{
+      fontSize: '12px',
+      fontWeight: '500',
+      color: diff > 0 ? '#4caf50' : diff < 0 ? '#f44336' : 'var(--color-text-tertiary)'
+    }}>
+      {diff > 0 ? '+' : diff < 0 ? '−' : '±'}{Math.abs(diff).toLocaleString()}
+    </span>
+  )
+}
+
 export default function CurrentWorkout({
   onNavigate,
   workout,
@@ -32,6 +47,13 @@ export default function CurrentWorkout({
   const [elapsed, setElapsed] = useState(0)
   const [showCancel, setShowCancel] = useState(false)
   const [exerciseMap, setExerciseMap] = useState<Record<number, Exercise>>({})
+  const [previous, setPrevious] = useState<{ workout: Workout, sets: Set[] } | null>(null)
+
+  // most recent finished workout of this split, to compare against
+  useEffect(() => {
+    if (!workout) return
+    getLastWorkoutForSplit(workout.workoutSplit).then(setPrevious)
+  }, [workout])
 
   useEffect(() => {
     if (!workoutStartTime) return
@@ -65,6 +87,11 @@ export default function CurrentWorkout({
   }))
 
   const totalVolume = pendingSets.reduce((sum, s) => sum + s.volume, 0)
+
+  const previousVolumeByExercise: Record<number, number> = {}
+  for (const s of previous?.sets ?? []) {
+    previousVolumeByExercise[s.exerciseId] = (previousVolumeByExercise[s.exerciseId] ?? 0) + s.volume
+  }
 
   return (
     <div style={{
@@ -115,7 +142,7 @@ export default function CurrentWorkout({
             onClick={() => setShowCancel(true)}
             style={{
               background: 'none',
-              border: '0.5px solid var(--color-border-tertiary)',
+              border: '1px solid var(--color-border-tertiary)',
               borderRadius: '8px',
               padding: '8px 14px',
               fontSize: '14px',
@@ -139,7 +166,7 @@ export default function CurrentWorkout({
               fontWeight: '500',
               color: pendingSets.length === 0
                 ? 'var(--color-text-tertiary)'
-                : 'var(--color-background-primary)',
+                : 'var(--color-text-on-primary)',
               cursor: pendingSets.length === 0 ? 'not-allowed' : 'pointer'
             }}
           >
@@ -149,21 +176,39 @@ export default function CurrentWorkout({
       </div>
 
       {/* Volume summary */}
-      {pendingSets.length > 0 && (
+      {(pendingSets.length > 0 || previous) && (
         <div style={{
           margin: '0 24px 16px',
           padding: '12px 16px',
           background: 'var(--color-background-secondary)',
           borderRadius: '10px',
           display: 'flex',
-          justifyContent: 'space-between'
+          flexDirection: 'column',
+          gap: '6px'
         }}>
-          <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
-            Total Volume
-          </span>
-          <span style={{ fontSize: '13px', fontWeight: '500', color: 'var(--color-text-primary)' }}>
-            {totalVolume.toLocaleString()} lbs
-          </span>
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: '13px', color: 'var(--color-text-secondary)' }}>
+              Total Volume
+            </span>
+            <span style={{ display: 'flex', gap: '8px', alignItems: 'baseline' }}>
+              {previous && pendingSets.length > 0 && (
+                <VolumeChange current={totalVolume} previous={previous.workout.totalVolume} />
+              )}
+              <span style={{ fontSize: '13px', fontWeight: '500', color: 'var(--color-text-primary)' }}>
+                {totalVolume.toLocaleString()} lbs
+              </span>
+            </span>
+          </div>
+          {previous && (
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
+                Last {previous.workout.workoutSplit} day · {formatWorkoutDate(previous.workout.date)}
+              </span>
+              <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
+                {previous.workout.totalVolume.toLocaleString()} lbs
+              </span>
+            </div>
+          )}
         </div>
       )}
 
@@ -228,12 +273,28 @@ export default function CurrentWorkout({
                       {exercise?.equipment} — {exercise?.muscleGroup}
                     </span>
                   </div>
-                  <span style={{
-                    fontSize: '13px',
-                    color: 'var(--color-text-secondary)'
-                  }}>
-                    {exerciseVolume.toLocaleString()} lbs
-                  </span>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+                    <span style={{
+                      fontSize: '13px',
+                      color: 'var(--color-text-secondary)'
+                    }}>
+                      {exerciseVolume.toLocaleString()} lbs
+                    </span>
+                    {previous && (
+                      previousVolumeByExercise[exerciseId] !== undefined ? (
+                        <span style={{ display: 'flex', gap: '6px', alignItems: 'baseline' }}>
+                          <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
+                            last {previousVolumeByExercise[exerciseId].toLocaleString()}
+                          </span>
+                          <VolumeChange current={exerciseVolume} previous={previousVolumeByExercise[exerciseId]} />
+                        </span>
+                      ) : (
+                        <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
+                          not done last time
+                        </span>
+                      )
+                    )}
+                  </div>
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {sets.map((set, i) => (
@@ -265,7 +326,7 @@ export default function CurrentWorkout({
             width: '100%',
             padding: '14px',
             background: 'var(--color-text-primary)',
-            color: 'var(--color-background-primary)',
+            color: 'var(--color-text-on-primary)',
             border: 'none',
             borderRadius: '12px',
             fontSize: '16px',

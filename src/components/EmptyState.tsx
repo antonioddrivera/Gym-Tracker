@@ -26,7 +26,7 @@ export default function EmptyState({ message, actionLabel, onAction }: EmptyStat
           onClick={onAction}
           style={{
             background: 'var(--color-text-primary)',
-            color: 'var(--color-background-primary)',
+            color: 'var(--color-text-on-primary)',
             border: 'none',
             borderRadius: '12px',
             padding: '12px 24px',

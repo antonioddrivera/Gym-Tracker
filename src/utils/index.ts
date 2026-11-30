@@ -24,6 +24,12 @@ export async function loadSettings(): Promise<UserSettings | null> {
   return api<UserSettings | null>('GET', '/settings')
 }
 
+// workout dates are stored as YYYY-MM-DD; build the date locally so it doesn't shift a day in US time zones
+export function formatWorkoutDate(date: string): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+}
+
 export function heightToFeetInches(totalInches: number): { feet: number, inches: number } {
   return {
     feet: Math.floor(totalInches / 12),

@@ -22,6 +22,12 @@ export async function getExercisesBySplit(split: string): Promise<Exercise[]> {
   return all.filter(e => e.workoutSplit === split)
 }
 
+export async function addCustomExercise(exercise: Omit<Exercise, 'id' | 'isCustom'>): Promise<Exercise> {
+  const created = await api<Exercise>('POST', '/exercises', exercise)
+  getAllExercises().catch(() => {})  // refresh the offline cache to include it
+  return created
+}
+
 export async function getExercisesByIds(ids: number[]): Promise<Exercise[]> {
   const all = await getAllExercises()
   return all.filter(e => e.id !== undefined && ids.includes(e.id))
@@ -48,6 +54,19 @@ export async function deleteWorkout(id: number): Promise<void> {
 // sets
 export async function getSetsByWorkout(workoutId: number): Promise<Set[]> {
   return api<Set[]>('GET', `/workouts/${workoutId}/sets`)
+}
+
+// the most recent finished workout of this split with all of its sets
+export async function getLastWorkoutForSplit(
+  split: string
+): Promise<{ workout: Workout, sets: Set[] } | null> {
+  try {
+    return await api<{ workout: Workout, sets: Set[] } | null>(
+      'GET', `/last-workout?split=${encodeURIComponent(split)}`
+    )
+  } catch {
+    return null  // only shown for comparison, so carry on without it when offline
+  }
 }
 
 // last set of each exercise from the most recent workout of this split, keyed by exercise id
