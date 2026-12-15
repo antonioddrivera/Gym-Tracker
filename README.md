@@ -65,19 +65,96 @@ The server reads these environment variables:
 
 The database schema is created and the built-in exercises are seeded automatically on first run.
 
-## Deployment
+## Self-hosting
 
-`deploy/gym-tracker.service` is a systemd unit for running the server permanently. Edit `User`, `WorkingDirectory`, `DB_PATH` and the Node path in `ExecStart` to match your machine, then:
+Want to run your own copy? These steps set it up on a Linux server (Debian/Ubuntu shown) with systemd. Each instance has its own accounts and data; nothing is shared with anyone else's server.
+
+### 1. Install Node.js 24
+
+Use your distro's package manager, [NodeSource](https://github.com/nodesource/distributions) or [nvm](https://github.com/nvm-sh/nvm). Check it with:
 
 ```bash
-npm run build
-sudo cp deploy/gym-tracker.service /etc/systemd/system/
-sudo systemctl enable --now gym-tracker
+node --version   # v24.x
 ```
 
-Put it behind a reverse proxy (for example Nginx Proxy Manager) with HTTPS. When the proxy sends `X-Forwarded-Proto: https`, the session cookie is marked `Secure`.
+### 2. Get the code and build the app
 
-To back up your data, copy the SQLite database file at `DB_PATH`.
+```bash
+git clone https://github.com/antonioddrivera/Gym-Tracker.git
+cd Gym-Tracker
+npm ci
+npm run build
+```
+
+### 3. Test it
+
+```bash
+HOST=0.0.0.0 npm start
+```
+
+Open `http://<server-ip>:3000` from another device and create an account. Stop it with `Ctrl+C`. The database is created at `data/gym.db`.
+
+### 4. Run it as a service
+
+Copy the template unit file and fill in your own values. Fill them in on the installed copy, not in the repo, so `git pull` never overwrites it:
+
+```bash
+sudo cp deploy/gym-tracker.service /etc/systemd/system/gym-tracker.service
+sudo nano /etc/systemd/system/gym-tracker.service
+```
+
+| Setting            | Set it to                                                    |
+| ------------------ | ------------------------------------------------------------ |
+| `User`             | The Linux user that runs the server and owns the folder      |
+| `WorkingDirectory` | The full path of the cloned `Gym-Tracker` folder              |
+| `DB_PATH`          | Where to keep the database, e.g. `<that folder>/data/gym.db`  |
+| `ExecStart`        | The output of `which node`, followed by `server/index.ts`    |
+| `HOST`             | `0.0.0.0` if a proxy on another machine connects to it; `127.0.0.1` if the proxy runs on the same machine |
+
+Then start it, and have it start on boot:
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl enable --now gym-tracker
+systemctl status gym-tracker          # should say active (running)
+journalctl -u gym-tracker -f          # live logs
+```
+
+### 5. Put it behind HTTPS
+
+Use a reverse proxy such as Nginx Proxy Manager, Caddy or nginx, and point it at `http://<server-ip>:3000`. Logins send passwords, so don't use the app over plain HTTP outside your own network. When the proxy sends `X-Forwarded-Proto: https`, the session cookie is marked `Secure`.
+
+### 6. Limit who can reach it
+
+Anyone who can open your URL can create an account, and login attempts aren't rate-limited yet. Unless you want a public server, keep it private:
+
+- Reach it only over your home network or a VPN such as Tailscale or WireGuard.
+- Or use your proxy's access list to allow only your own networks.
+- Firewall port `3000` so only the proxy can reach it directly.
+
+### Updating
+
+```bash
+cd Gym-Tracker
+git pull
+npm ci
+npm run build
+sudo systemctl restart gym-tracker
+```
+
+Your data in `data/` is ignored by git, so pulling never touches it. Don't copy `deploy/gym-tracker.service` over your installed unit file again: the repo copy only has placeholders.
+
+### Backups
+
+All data lives in the SQLite database at `DB_PATH`. The database uses WAL mode, so stop the service before you copy it, or copy the `-wal` and `-shm` files next to it as well:
+
+```bash
+sudo systemctl stop gym-tracker
+cp data/gym.db ~/gym-backup-$(date +%F).db
+sudo systemctl start gym-tracker
+```
+
+To restore, stop the service, put the backup at `DB_PATH`, delete any `gym.db-wal` and `gym.db-shm` files there, and start it again.
 
 ## Project structure
 
