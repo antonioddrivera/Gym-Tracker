@@ -6,10 +6,10 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    host: '192.168.60.102',
+    // listen on all interfaces so the dev server can be opened from a phone on the same network
+    host: true,
     // during development, send API calls to the server started with npm start
     proxy: { '/api': 'http://localhost:3000' }
   },
-  preview: { host: '192.168.60.102' }
-  //server: { host: 'localhost' }
+  preview: { host: true }
 })
