@@ -77,6 +77,11 @@ export default function App() {
     }
   }, [currentView, activeWorkout, pendingSets, activeExercise, workoutStartTime])
 
+  // the rest timer counts from the most recently logged set still in the workout, so deleting an
+  // accidental set puts it back to the set before
+  const loggedTimes = pendingSets.map(s => s.loggedAt).filter((t): t is number => t !== undefined)
+  const restStartTime = loggedTimes.length > 0 ? Math.max(...loggedTimes) : null
+
   const handleStartWorkout = (workout: Workout) => {
     setActiveWorkout(workout)
     setPendingSets([])
@@ -102,6 +107,12 @@ export default function App() {
         .filter(s => s.id !== deleted.id)
         .map(s => s.exerciseId === deleted.exerciseId ? { ...s, setNumber: ++setNumber } : s)
     })
+  }
+
+  // temporary ids until the workout is saved; the server assigns the real ones
+  const handleAddSet = (set: Omit<Set, 'id' | 'workoutId'>) => {
+    const now = Date.now()
+    setPendingSets(prev => [...prev, { ...set, id: now, workoutId: activeWorkout?.id ?? now, loggedAt: now }])
   }
 
   const handleDeleteExercise = (exerciseId: number) => {
@@ -156,6 +167,7 @@ export default function App() {
           workout={activeWorkout}
           pendingSets={pendingSets}
           workoutStartTime={workoutStartTime}
+          restStartTime={restStartTime}
           onCancelWorkout={handleCancelWorkout}
           onOpenExercise={(exercise) => {
             setActiveExercise(exercise)
@@ -178,10 +190,10 @@ export default function App() {
         <ActiveSet
           onNavigate={setCurrentView}
           exercise={activeExercise}
-          workoutId={activeWorkout?.id ?? null}
           workout={activeWorkout}
           pendingSets={pendingSets}
-          onAddSet={(set) => setPendingSets(prev => [...prev, set])}
+          restStartTime={restStartTime}
+          onAddSet={handleAddSet}
           onUpdateSet={(updatedSet) => {
             setPendingSets(prev =>
               prev.map(s => s.id === updatedSet.id ? updatedSet : s)
@@ -228,7 +240,8 @@ export default function App() {
         <BodyMetricsPage onNavigate={setCurrentView} />
       )}
       {currentView === 'settings' && (
-        <Settings onNavigate={setCurrentView} />
+        // opened from the home menu, or from the workout screen mid-workout
+        <Settings onClose={() => setCurrentView(activeWorkout ? 'current-workout' : 'home')} />
       )}
     </div>
   )

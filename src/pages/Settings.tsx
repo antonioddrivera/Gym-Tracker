@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { AppView, UserSettings } from '../types'
-import { loadSettings, saveSettings } from '../utils'
+import type { UserSettings, GymLocation } from '../types'
+import { loadSettings, saveSettings, settingsLocations } from '../utils'
 import Screen from '../components/Screen'
 import PageHeader from '../components/PageHeader'
 import SegmentedControl from '../components/SegmentedControl'
@@ -9,12 +9,45 @@ import SectionHeader from '../components/SectionHeader'
 import PrimaryButton from '../components/PrimaryButton'
 import SecondaryButton from '../components/SecondaryButton'
 import Toggle from '../components/Toggle'
+import { X } from 'lucide-react'
 
 interface SettingsProps {
-  onNavigate: (view: AppView) => void
+  onClose: () => void  // back to wherever settings was opened from
 }
 
-export default function Settings({ onNavigate }: SettingsProps) {
+const inputStyle = {
+  flex: 1,
+  padding: '12px 14px',
+  fontSize: '15px',
+  background: 'var(--color-background-primary)',
+  border: '1px solid var(--color-border-tertiary)',
+  borderRadius: '10px',
+  color: 'var(--color-text-primary)',
+  outline: 'none',
+  minWidth: 0
+}
+
+const addButtonStyle = {
+  padding: '0 18px',
+  fontSize: '15px',
+  fontWeight: '500',
+  background: 'var(--color-background-primary)',
+  border: '1px solid var(--color-border-tertiary)',
+  borderRadius: '10px',
+  color: 'var(--color-text-primary)',
+  cursor: 'pointer'
+}
+
+const removeButtonStyle = {
+  background: 'none',
+  border: 'none',
+  padding: '4px',
+  cursor: 'pointer',
+  color: 'var(--color-text-tertiary)',
+  display: 'flex'
+}
+
+export default function Settings({ onClose }: SettingsProps) {
   const [weightUnit, setWeightUnit] = useState<'lbs' | 'kg'>('lbs')
   const [heightUnit, setHeightUnit] = useState<'ft' | 'cm'>('ft')
   const [theme, setTheme] = useState<'light' | 'dark' | 'system'>('system')
@@ -24,6 +57,9 @@ export default function Settings({ onNavigate }: SettingsProps) {
   const [defaultSets, setDefaultSets] = useState<number>(3)
   const [defaultReps, setDefaultReps] = useState<number>(10)
   const [dateFormat, setDateFormat] = useState<'MM/DD/YYYY' | 'DD/MM/YYYY'>('MM/DD/YYYY')
+  const [locations, setLocations] = useState<GymLocation[]>([])
+  const [newLocation, setNewLocation] = useState('')
+  const [newMachines, setNewMachines] = useState<Record<string, string>>({})  // typed name per location
 
   useEffect(() => {
     loadSettings().then(s => {
@@ -37,6 +73,7 @@ export default function Settings({ onNavigate }: SettingsProps) {
       setDefaultSets(s.defaultSets)
       setDefaultReps(s.defaultReps)
       setDateFormat(s.dateFormat)
+      setLocations(settingsLocations(s))
     }).catch(err => console.error('Failed to load settings', err))
   }, [])
 
@@ -50,14 +87,34 @@ export default function Settings({ onNavigate }: SettingsProps) {
       restTimerVibration,
       defaultSets,
       defaultReps,
-      dateFormat
+      dateFormat,
+      locations
     }
     try {
       await saveSettings(settings)
-      onNavigate('home')
+      onClose()
     } catch (err) {
       console.error('Failed to save settings', err)
     }
+  }
+
+  const handleAddLocation = () => {
+    const name = newLocation.trim()
+    if (!name || locations.some(l => l.name === name)) return
+    setLocations([...locations, { name, machines: [] }])
+    setNewLocation('')
+  }
+
+  const handleAddMachine = (location: string) => {
+    const name = (newMachines[location] ?? '').trim()
+    const current = locations.find(l => l.name === location)
+    if (!name || !current || current.machines.includes(name)) return
+    setLocations(locations.map(l => l.name === location ? { ...l, machines: [...l.machines, name] } : l))
+    setNewMachines({ ...newMachines, [location]: '' })
+  }
+
+  const handleRemoveMachine = (location: string, machine: string) => {
+    setLocations(locations.map(l => l.name === location ? { ...l, machines: l.machines.filter(m => m !== machine) } : l))
   }
 
   const restTimerOptions = [30, 45, 60, 90, 120, 180, 240, 300]
@@ -66,7 +123,7 @@ export default function Settings({ onNavigate }: SettingsProps) {
     <Screen>
       <PageHeader
         title="Settings"
-        onBack={() => onNavigate('home')}
+        onBack={() => onClose()}
       />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '28px', flex: 1 }}>
@@ -197,11 +254,107 @@ export default function Settings({ onNavigate }: SettingsProps) {
           </div>
         </div>
 
+        {/* Locations and their machines */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+          <SectionHeader>Locations &amp; Machines</SectionHeader>
+          <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', margin: 0 }}>
+            Add the gyms you train at and, for each, any machines or cable stacks whose weights feel
+            different. Pick a location when starting a workout and a machine when logging an exercise;
+            the suggested weight comes from the last time you used that machine there. Removing a name
+            keeps its history.
+          </p>
+
+          {locations.map(location => (
+            <div key={location.name} style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+              padding: '12px',
+              background: 'var(--color-background-secondary)',
+              borderRadius: '12px'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center' }}>
+                <span style={{ flex: 1, fontSize: '15px', fontWeight: '500', color: 'var(--color-text-primary)' }}>
+                  {location.name}
+                </span>
+                <button
+                  aria-label={`Remove ${location.name}`}
+                  onClick={() => setLocations(locations.filter(l => l.name !== location.name))}
+                  style={removeButtonStyle}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {location.machines.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                  {location.machines.map(m => (
+                    <span key={m} style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '2px',
+                      fontSize: '13px',
+                      padding: '2px 2px 2px 10px',
+                      background: 'var(--color-background-primary)',
+                      border: '1px solid var(--color-border-tertiary)',
+                      borderRadius: '999px',
+                      color: 'var(--color-text-primary)'
+                    }}>
+                      {m}
+                      <button
+                        aria-label={`Remove ${m} from ${location.name}`}
+                        onClick={() => handleRemoveMachine(location.name, m)}
+                        style={removeButtonStyle}
+                      >
+                        <X size={14} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <input
+                  type="text"
+                  placeholder="Add machine, e.g. Cable 1"
+                  value={newMachines[location.name] ?? ''}
+                  maxLength={50}
+                  onChange={e => setNewMachines({ ...newMachines, [location.name]: e.target.value })}
+                  onKeyDown={e => { if (e.key === 'Enter') handleAddMachine(location.name) }}
+                  style={inputStyle}
+                />
+                <button
+                  onClick={() => handleAddMachine(location.name)}
+                  disabled={!(newMachines[location.name] ?? '').trim()}
+                  style={addButtonStyle}
+                >
+                  Add
+                </button>
+              </div>
+            </div>
+          ))}
+
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <input
+              type="text"
+              placeholder="Add location, e.g. Downtown Gym"
+              value={newLocation}
+              maxLength={50}
+              onChange={e => setNewLocation(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') handleAddLocation() }}
+              style={inputStyle}
+            />
+            <button onClick={handleAddLocation} disabled={!newLocation.trim()} style={addButtonStyle}>
+              Add
+            </button>
+          </div>
+        </div>
+
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <PrimaryButton onClick={handleSave}>Save</PrimaryButton>
-        <SecondaryButton onClick={() => onNavigate('home')}>Cancel</SecondaryButton>
+        <SecondaryButton onClick={() => onClose()}>Cancel</SecondaryButton>
       </div>
 
     </Screen>

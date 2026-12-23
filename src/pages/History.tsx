@@ -47,6 +47,7 @@ export default function History({ onNavigate, onSelectWorkout, workouts }: Histo
                     month: 'short',
                     day: 'numeric'
                   })}
+                  {workout.location && ` · ${workout.location}`}
                 </span>
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '4px' }}>

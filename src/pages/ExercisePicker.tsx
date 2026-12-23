@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout, Exercise, Set } from '../types'
-import { getExercisesBySplit, getAllExercises, getLastSetsForSplit } from '../db/queries'
+import { getExercisesBySplit, getAllExercises, getLastExerciseSessions } from '../db/queries'
 import Screen from '../components/Screen'
 import PageHeader from '../components/PageHeader'
 import CreateExerciseForm from '../components/CreateExerciseForm'
@@ -12,6 +12,15 @@ interface ExercisePickerProps {
 }
 
 type LastSetMap = Record<number, Set | null>
+
+function groupByMuscle(exercises: Exercise[]): Record<string, Exercise[]> {
+  return exercises.reduce((acc, exercise) => {
+    const group = exercise.muscleGroup
+    if (!acc[group]) acc[group] = []
+    acc[group].push(exercise)
+    return acc
+  }, {} as Record<string, Exercise[]>)
+}
 
 export default function ExercisePicker({
   onNavigate,
@@ -50,21 +59,17 @@ export default function ExercisePicker({
       Object.keys(otherGroups).forEach(g => { defaultExpandedOther[g] = false })
       setExpandedOtherGroups(defaultExpandedOther)
 
-      // load last set for each exercise
-      setLastSets(await getLastSetsForSplit(workout.workoutSplit))
+      // load the last set each exercise was done with, from whichever workout last included it
+      const sessions = await getLastExerciseSessions()
+      const last: LastSetMap = {}
+      for (const [id, session] of Object.entries(sessions)) {
+        last[Number(id)] = session.sets[session.sets.length - 1] ?? null
+      }
+      setLastSets(last)
     }
 
     load()
   }, [workout])
-
-  const groupByMuscle = (exercises: Exercise[]) => {
-    return exercises.reduce((acc, exercise) => {
-      const group = exercise.muscleGroup
-      if (!acc[group]) acc[group] = []
-      acc[group].push(exercise)
-      return acc
-    }, {} as Record<string, Exercise[]>)
-  }
 
   const toggleGroup = (group: string, isOther: boolean) => {
     if (isOther) {
@@ -88,7 +93,7 @@ export default function ExercisePicker({
     if (!exerciseId) return ''
     const last = lastSets[exerciseId]
     if (!last) return 'No previous data'
-    return `${last.reps}x${last.weight} ${last.weightUnit}`
+    return `${last.reps}x${last.weight} ${last.weightUnit}${last.machine ? ` · ${last.machine}` : ''}`
   }
 
   const renderGroups = (

@@ -7,7 +7,9 @@ Built with React 19, TypeScript, Vite and Tailwind CSS on the front end, and a d
 ## Features
 
 - **Workout logging** – pick a split (Push, Pull, Legs, Upper, Lower), add exercises, and log reps and weight per set. Delete sets or whole exercises mid-workout.
-- **Previous-workout comparisons** – the home screen, set screen and current workout show the last workout of the same split, with per-exercise and total volume.
+- **Previous-workout comparisons** – each exercise prefills and compares against the last time you did it, on any day; the workout total compares against the last workout of the same split.
+- **Rest timer** – counts up from your last logged set.
+- **Locations and machines** – pick or type a gym when starting a workout. In Settings, list each gym's machines or cable stacks whose weights feel different; pick one per exercise and suggestions come from your last session on that machine at that gym.
 - **Exercise library** – 52 built-in exercises, plus your own custom exercises.
 - **History** – browse and review finished workouts.
 - **Body metrics** – log weigh-ins with optional notes.
@@ -41,6 +43,12 @@ npm run dev     # Vite with hot reload; proxies /api to localhost:3000
 ```
 
 The dev server listens on all interfaces, so it can be opened from a phone on the same network. Set `server.host` in `vite.config.ts` to `localhost` to keep it local.
+
+To open the dev server through a reverse proxy, list its hostnames in a `.env.local` file, which git ignores:
+
+```bash
+DEV_ALLOWED_HOSTS=dev.example.com
+```
 
 ### Scripts
 
@@ -187,7 +195,7 @@ All routes except register and login require the `gym_session` cookie.
 | GET / DELETE | `/api/workouts/:id`         | Get / delete a workout                        |
 | GET        | `/api/workouts/:id/sets`      | Sets of a workout                             |
 | GET        | `/api/last-workout?split=`    | Most recent workout of a split, with its sets |
-| GET        | `/api/last-sets?split=`       | Last set of each exercise from that workout   |
+| GET        | `/api/last-exercise-sessions` | Each exercise's sets from the last workout that included it, overall and per location and machine |
 | GET / PUT  | `/api/profile`, `/api/settings` | Read / save profile or settings             |
 | GET / POST | `/api/body-metrics`           | List / add weigh-ins                          |
 | POST       | `/api/import`                 | One-time import of locally stored data        |

@@ -69,19 +69,26 @@ export async function getLastWorkoutForSplit(
   }
 }
 
-// last set of each exercise from the most recent workout of this split, keyed by exercise id
-export async function getLastSetsForSplit(split: string): Promise<Record<number, Set>> {
+// for each exercise, the most recent workout that included it (of any split) and its sets there,
+// plus the same for each machine it was done on (by location, then machine name; '' = no location),
+// keyed by exercise id
+export type ExerciseSession = { workout: Workout, sets: Set[] }
+export type ExerciseHistory = ExerciseSession & { machines: Record<string, Record<string, ExerciseSession>> }
+
+export async function getLastExerciseSessions(): Promise<Record<number, ExerciseHistory>> {
   try {
-    return await api<Record<number, Set>>('GET', `/last-sets?split=${encodeURIComponent(split)}`)
+    return await api<Record<number, ExerciseHistory>>('GET', '/last-exercise-sessions')
   } catch {
-    return {}  // only used for suggestions, so carry on without them when offline
+    return {}  // only used for suggestions and comparison, so carry on without them when offline
   }
 }
 
-export async function getLastSetForExerciseInSplit(
-  exerciseId: number,
-  split: string
-): Promise<Set | null> {
-  const lastSets = await getLastSetsForSplit(split)
-  return lastSets[exerciseId] ?? null
+// the last session on this machine at this location, or the last session anywhere if this exercise was
+// never done on it
+export function sessionForMachine(
+  history: ExerciseHistory,
+  location: string | null | undefined,
+  machine: string | null | undefined
+): ExerciseSession {
+  return (machine && history.machines[location ?? '']?.[machine]) || history
 }

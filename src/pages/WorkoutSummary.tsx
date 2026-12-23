@@ -114,6 +114,7 @@ export default function WorkoutSummary({ onNavigate, workoutId }: WorkoutSummary
             month: 'long',
             day: 'numeric'
           })}
+          {workout.location && ` · ${workout.location}`}
         </p>
       )}
 
@@ -227,7 +228,7 @@ export default function WorkoutSummary({ onNavigate, workoutId }: WorkoutSummary
                             padding: '4px 8px'
                           }}
                         >
-                          {set.reps}x{set.weight}
+                          {set.reps}x{set.weight}{set.machine && ` · ${set.machine}`}
                         </span>
                       ))}
                     </div>

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout } from '../types'
-import { formatWorkoutDate } from '../utils'
+import { formatWorkoutDate, loadLocations, rememberLocation } from '../utils'
 import { Menu, UserRound, History, Weight, BarChart2, Settings, LogOut } from 'lucide-react'
 
 interface HomeScreenProps {
@@ -19,6 +19,18 @@ export default function HomeScreen({ onNavigate, onStartWorkout, username, onLog
   const [now, setNow] = useState(new Date())
   const [menuOpen, setMenuOpen] = useState(false)
   const lastOfSplit = workouts.find(w => w.workoutSplit === selectedSplit) ?? null
+  // where this workout happens; starts as the last workout's location, so it rarely needs changing
+  const [location, setLocation] = useState<string | null>(null)
+  const [savedLocations, setSavedLocations] = useState<string[]>([])
+  const locationValue = location ?? lastWorkout?.location ?? ''
+  const knownLocations = [...new Set([
+    ...savedLocations,
+    ...workouts.map(w => w.location).filter((l): l is string => !!l)
+  ])]
+
+  useEffect(() => {
+    loadLocations().then(locations => setSavedLocations(locations.map(l => l.name)))
+  }, [])
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000)
@@ -27,12 +39,17 @@ export default function HomeScreen({ onNavigate, onStartWorkout, username, onLog
 
   // the workout only lives on this device until it's finished, so starting works even offline
   const handleStart = () => {
+    const chosenLocation = locationValue.trim() || null
+    if (chosenLocation && !savedLocations.includes(chosenLocation)) {
+      rememberLocation(chosenLocation).catch(() => {})  // only so machines can be added to it later
+    }
     onStartWorkout({
       date: now.toISOString().split('T')[0],
       label: selectedSplit,
       workoutSplit: selectedSplit,
       duration: 0,
-      totalVolume: 0
+      totalVolume: 0,
+      location: chosenLocation
     })
   }
 
@@ -310,6 +327,48 @@ export default function HomeScreen({ onNavigate, onStartWorkout, username, onLog
             ? `Last ${selectedSplit} day · ${formatWorkoutDate(lastOfSplit.date)}${lastOfSplit.totalVolume > 0 ? ` · ${lastOfSplit.totalVolume.toLocaleString()} lbs` : ''}`
             : `No ${selectedSplit} workouts yet`}
         </p>
+
+        {/* Location: type a new one or pick a previous one */}
+        <input
+          type="text"
+          aria-label="Location"
+          placeholder="Location (optional)"
+          value={locationValue}
+          maxLength={50}
+          onChange={e => setLocation(e.target.value)}
+          style={{
+            width: '100%',
+            padding: '12px 14px',
+            fontSize: '15px',
+            background: 'var(--color-background-primary)',
+            border: '1px solid var(--color-border-tertiary)',
+            borderRadius: '10px',
+            color: 'var(--color-text-primary)',
+            boxSizing: 'border-box',
+            outline: 'none'
+          }}
+        />
+        {knownLocations.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', width: '100%', marginTop: '-4px' }}>
+            {knownLocations.map(l => (
+              <button
+                key={l}
+                onClick={() => setLocation(l === locationValue ? '' : l)}  // tap again to clear
+                style={{
+                  fontSize: '13px',
+                  padding: '6px 10px',
+                  borderRadius: '999px',
+                  cursor: 'pointer',
+                  border: '1px solid var(--color-border-tertiary)',
+                  background: l === locationValue ? 'var(--color-text-primary)' : 'var(--color-background-secondary)',
+                  color: l === locationValue ? 'var(--color-text-on-primary)' : 'var(--color-text-secondary)'
+                }}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Go button */}
         <button

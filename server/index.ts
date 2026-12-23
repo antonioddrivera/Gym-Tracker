@@ -89,11 +89,11 @@ const EXERCISE_COLUMNS = `
   workout_split AS workoutSplit, user_id IS NOT NULL AS isCustom
 `
 const WORKOUT_COLUMNS = `
-  id, date, label, workout_split AS workoutSplit, duration, total_volume AS totalVolume
+  id, date, label, workout_split AS workoutSplit, duration, total_volume AS totalVolume, location
 `
 const SET_COLUMNS = `
   id, workout_id AS workoutId, exercise_id AS exerciseId, set_number AS setNumber,
-  reps, weight, weight_unit AS weightUnit, volume
+  reps, weight, weight_unit AS weightUnit, volume, machine
 `
 
 function toExercise(row: Record<string, unknown>) {
@@ -115,23 +115,24 @@ function getOwnedWorkout(userId: number, workoutId: number) {
 
 function insertWorkout(userId: number, w: Record<string, unknown>): number {
   const result = db.prepare(`
-    INSERT INTO workouts (user_id, date, label, workout_split, duration, total_volume)
-    VALUES (?, ?, ?, ?, ?, ?)
+    INSERT INTO workouts (user_id, date, label, workout_split, duration, total_volume, location)
+    VALUES (?, ?, ?, ?, ?, ?, ?)
   `).run(
     userId,
     str(w.date, 'workout.date'),
     str(w.label, 'workout.label'),
     str(w.workoutSplit, 'workout.workoutSplit'),
     num(w.duration, 'workout.duration'),
-    num(w.totalVolume, 'workout.totalVolume')
+    num(w.totalVolume, 'workout.totalVolume'),
+    optionalName(w.location)
   )
   return Number(result.lastInsertRowid)
 }
 
 function insertSet(workoutId: number, exerciseId: number, s: Record<string, unknown>) {
   db.prepare(`
-    INSERT INTO sets (workout_id, exercise_id, set_number, reps, weight, weight_unit, volume)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO sets (workout_id, exercise_id, set_number, reps, weight, weight_unit, volume, machine)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     workoutId,
     exerciseId,
@@ -139,8 +140,15 @@ function insertSet(workoutId: number, exerciseId: number, s: Record<string, unkn
     num(s.reps, 'set.reps'),
     num(s.weight, 'set.weight'),
     str(s.weightUnit, 'set.weightUnit'),
-    num(s.volume, 'set.volume')
+    num(s.volume, 'set.volume'),
+    optionalName(s.machine)
   )
+}
+
+// a workout's location and a set's machine are optional: anything other than a non-empty string is stored as none
+function optionalName(value: unknown): string | null {
+  if (typeof value !== 'string' || !value.trim()) return null
+  return value.trim().slice(0, 50)
 }
 
 function getDoc(userId: number, kind: string): unknown {
@@ -314,18 +322,57 @@ route('GET', /^\/api\/last-workout$/, (req, res, _params, url) => {
   sendJson(res, 200, { workout, sets })
 })
 
-// last set of each exercise from the most recent workout of a split, keyed by exercise id
-route('GET', /^\/api\/last-sets$/, (req, res, _params, url) => {
+// for each exercise, the most recent finished workout that included it (of any split) and its sets
+// there, plus the same for each machine it was done on (by location, then machine name; '' = no location),
+// keyed by exercise id
+route('GET', /^\/api\/last-exercise-sessions$/, (req, res) => {
   const userId = requireUser(req)
-  const split = url.searchParams.get('split') ?? ''
-  const last = db.prepare(`
-    SELECT id FROM workouts WHERE user_id = ? AND workout_split = ?
-    ORDER BY date DESC, id DESC LIMIT 1
-  `).get(userId, split)
-  const result: Record<number, unknown> = {}
-  if (last) {
-    const rows = db.prepare(`SELECT ${SET_COLUMNS} FROM sets WHERE workout_id = ? ORDER BY id`).all(last.id as number)
-    for (const row of rows) result[row.exerciseId as number] = row  // later sets overwrite earlier ones
+  const latest = db.prepare(`
+    SELECT exerciseId, workoutId FROM (
+      SELECT s.exercise_id AS exerciseId, w.id AS workoutId,
+        ROW_NUMBER() OVER (PARTITION BY s.exercise_id ORDER BY w.date DESC, w.id DESC) AS rank
+      FROM sets s JOIN workouts w ON w.id = s.workout_id
+      WHERE w.user_id = ?
+      GROUP BY s.exercise_id, w.id
+    ) WHERE rank = 1
+  `).all(userId)
+  const latestByMachine = db.prepare(`
+    SELECT exerciseId, location, machine, workoutId FROM (
+      SELECT s.exercise_id AS exerciseId, COALESCE(w.location, '') AS location, s.machine AS machine,
+        w.id AS workoutId,
+        ROW_NUMBER() OVER (
+          PARTITION BY s.exercise_id, COALESCE(w.location, ''), s.machine ORDER BY w.date DESC, w.id DESC
+        ) AS rank
+      FROM sets s JOIN workouts w ON w.id = s.workout_id
+      WHERE w.user_id = ? AND s.machine IS NOT NULL
+      GROUP BY s.exercise_id, COALESCE(w.location, ''), s.machine, w.id
+    ) WHERE rank = 1
+  `).all(userId)
+
+  const getWorkout = db.prepare(`SELECT ${WORKOUT_COLUMNS} FROM workouts WHERE id = ?`)
+  const getSets = db.prepare(`
+    SELECT ${SET_COLUMNS} FROM sets WHERE workout_id = ? AND exercise_id = ? ORDER BY set_number, id
+  `)
+  const getMachineSets = db.prepare(`
+    SELECT ${SET_COLUMNS} FROM sets WHERE workout_id = ? AND exercise_id = ? AND machine = ?
+    ORDER BY set_number, id
+  `)
+
+  const result: Record<number, { workout: unknown, sets: unknown[], machines: Record<string, Record<string, unknown>> }> = {}
+  for (const { exerciseId, workoutId } of latest) {
+    result[exerciseId as number] = {
+      workout: getWorkout.get(workoutId as number),
+      sets: getSets.all(workoutId as number, exerciseId as number),
+      machines: {}
+    }
+  }
+  for (const { exerciseId, location, machine, workoutId } of latestByMachine) {
+    const byLocation = result[exerciseId as number].machines
+    byLocation[location as string] ??= {}
+    byLocation[location as string][machine as string] = {
+      workout: getWorkout.get(workoutId as number),
+      sets: getMachineSets.all(workoutId as number, exerciseId as number, machine as string)
+    }
   }
   sendJson(res, 200, result)
 })

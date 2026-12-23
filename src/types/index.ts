@@ -15,6 +15,7 @@ export interface Workout {
   workoutSplit: string
   duration: number
   totalVolume: number
+  location?: string | null  // the gym it was done at, if the user named one
 }
 
 export interface Set {
@@ -26,6 +27,8 @@ export interface Set {
   weight: number
   weightUnit: 'lbs' | 'kg'
   volume: number
+  machine?: string | null  // which machine or cable stack it was done on, if the user picked one
+  loggedAt?: number  // when it was added during a workout, for the rest timer; not saved on the server
 }
 
 export interface PersonalRecord {
@@ -75,6 +78,14 @@ export interface UserSettings {
   defaultSets: number
   defaultReps: number
   dateFormat: 'MM/DD/YYYY' | 'DD/MM/YYYY'
+  locations?: GymLocation[]
+  machines?: string[]  // older flat machine list, from before machines belonged to a location
+}
+
+// a gym the user works out at, with the machines or cable stacks there whose weights feel different
+export interface GymLocation {
+  name: string
+  machines: string[]  // e.g. "Cable 1"
 }
 
 export type AppView =

@@ -3,6 +3,8 @@ import type { AppView, Workout, Set, Exercise } from '../types'
 import { saveWorkout, getExercisesByIds } from '../db/queries'
 import PrimaryButton from '../components/PrimaryButton'
 
+const CONFETTI_COLORS = ['#f44336', '#2196f3', '#4caf50', '#ff9800', '#9c27b0', '#00bcd4']
+
 interface WorkoutRecapProps {
   onNavigate: (view: AppView) => void
   workout: Workout | null
@@ -24,9 +26,19 @@ export default function WorkoutRecap({
   const [done, setDone] = useState(false)
   const [exerciseMap, setExerciseMap] = useState<Record<number, Exercise>>({})
 
-  const elapsed = workoutStartTime
-    ? Math.floor((Date.now() - workoutStartTime) / 1000)
-    : 0
+  // the duration shown and saved is fixed when the recap opens, so it matches what the user sees
+  const [elapsed] = useState(() => workoutStartTime ? Math.floor((Date.now() - workoutStartTime) / 1000) : 0)
+
+  // confetti pieces are randomised once, so a re-render doesn't move them mid-fall
+  const [confetti] = useState(() => Array.from({ length: 60 }, () => ({
+    left: Math.random() * 100,
+    width: 6 + Math.random() * 8,
+    height: 6 + Math.random() * 8,
+    round: Math.random() > 0.5,
+    color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+    duration: 1.5 + Math.random() * 2,
+    delay: Math.random() * 0.8
+  })))
 
   const formatDuration = (seconds: number): string => {
     const h = Math.floor(seconds / 3600)
@@ -77,9 +89,7 @@ export default function WorkoutRecap({
     setSaveError(null)
 
     try {
-        const duration = workoutStartTime
-        ? Math.floor((Date.now() - workoutStartTime) / 1000)
-        : 0
+        const duration = elapsed
 
         // the server assigns real ids and ignores the temporary ones on these objects
         const saved = await saveWorkout({ ...workout, totalVolume, duration }, pendingSets)
@@ -129,20 +139,18 @@ export default function WorkoutRecap({
           zIndex: 999,
           overflow: 'hidden'
         }}>
-          {Array.from({ length: 60 }).map((_, i) => (
+          {confetti.map((piece, i) => (
             <div
               key={i}
               style={{
                 position: 'absolute',
                 top: '-10px',
-                left: `${Math.random() * 100}%`,
-                width: `${6 + Math.random() * 8}px`,
-                height: `${6 + Math.random() * 8}px`,
-                borderRadius: Math.random() > 0.5 ? '50%' : '2px',
-                background: ['#f44336', '#2196f3', '#4caf50', '#ff9800', '#9c27b0', '#00bcd4'][
-                  Math.floor(Math.random() * 6)
-                ],
-                animation: `confettiFall ${1.5 + Math.random() * 2}s ease ${Math.random() * 0.8}s forwards`
+                left: `${piece.left}%`,
+                width: `${piece.width}px`,
+                height: `${piece.height}px`,
+                borderRadius: piece.round ? '50%' : '2px',
+                background: piece.color,
+                animation: `confettiFall ${piece.duration}s ease ${piece.delay}s forwards`
               }}
             />
           ))}
@@ -304,7 +312,7 @@ export default function WorkoutRecap({
                             padding: '4px 8px'
                           }}
                         >
-                          {set.reps}x{set.weight}
+                          {set.reps}x{set.weight}{set.machine && ` · ${set.machine}`}
                         </span>
                       ))}
                     </div>

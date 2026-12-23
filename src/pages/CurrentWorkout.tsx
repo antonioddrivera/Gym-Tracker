@@ -1,29 +1,21 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout, Set, Exercise } from '../types'
-import { getExercisesByIds, getLastWorkoutForSplit } from '../db/queries'
-import { formatWorkoutDate } from '../utils'
+import { getExercisesByIds, getLastWorkoutForSplit, getLastExerciseSessions, sessionForMachine } from '../db/queries'
+import type { ExerciseHistory } from '../db/queries'
+import { formatWorkoutDate, formatElapsed } from '../utils'
+import RestTimer from '../components/RestTimer'
 import ConfirmModal from '../components/ConfirmModal'
-import { Trash2 } from 'lucide-react'
+import { Trash2, Settings } from 'lucide-react'
 
 interface CurrentWorkoutProps {
   onNavigate: (view: AppView) => void
   workout: Workout | null
   pendingSets: Set[]
   workoutStartTime: number | null
+  restStartTime: number | null
   onCancelWorkout: () => void
   onOpenExercise: (exercise: Exercise) => void
   onDeleteExercise: (exerciseId: number) => void
-}
-
-function formatElapsed(ms: number): string {
-  const totalSeconds = Math.floor(ms / 1000)
-  const hours = Math.floor(totalSeconds / 3600)
-  const minutes = Math.floor((totalSeconds % 3600) / 60)
-  const seconds = totalSeconds % 60
-  if (hours > 0) {
-    return `${hours}:${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
-  }
-  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`
 }
 
 // change vs the previous workout, e.g. "+150" or "−200"; green when up, red when down
@@ -45,6 +37,7 @@ export default function CurrentWorkout({
   workout,
   pendingSets,
   workoutStartTime,
+  restStartTime,
   onCancelWorkout,
   onOpenExercise,
   onDeleteExercise
@@ -54,11 +47,18 @@ export default function CurrentWorkout({
   const [exerciseToDelete, setExerciseToDelete] = useState<number | null>(null)
   const [exerciseMap, setExerciseMap] = useState<Record<number, Exercise>>({})
   const [previous, setPrevious] = useState<{ workout: Workout, sets: Set[] } | null>(null)
+  const [exerciseSessions, setExerciseSessions] = useState<Record<number, ExerciseHistory> | null>(null)
 
-  // most recent finished workout of this split, to compare against
+  // most recent finished workout of this split, to compare the total against
   useEffect(() => {
     if (!workout) return
     getLastWorkoutForSplit(workout.workoutSplit).then(setPrevious)
+  }, [workout])
+
+  // last time each exercise was done, on any day, to compare each exercise against
+  useEffect(() => {
+    if (!workout) return
+    getLastExerciseSessions().then(setExerciseSessions)
   }, [workout])
 
   useEffect(() => {
@@ -94,9 +94,15 @@ export default function CurrentWorkout({
 
   const totalVolume = pendingSets.reduce((sum, s) => sum + s.volume, 0)
 
+  // each exercise is compared with the last time it was done; when all of today's sets were on one
+  // machine, with the last time on that machine at this location
   const previousVolumeByExercise: Record<number, number> = {}
-  for (const s of previous?.sets ?? []) {
-    previousVolumeByExercise[s.exerciseId] = (previousVolumeByExercise[s.exerciseId] ?? 0) + s.volume
+  for (const { exerciseId, sets } of setsByExercise) {
+    const history = exerciseSessions?.[exerciseId]
+    if (!history) continue
+    const machinesUsed = new Set(sets.map(s => s.machine ?? null))
+    const machine = machinesUsed.size === 1 ? [...machinesUsed][0] : null
+    previousVolumeByExercise[exerciseId] = sessionForMachine(history, workout?.location, machine).sets.reduce((sum, s) => sum + s.volume, 0)
   }
 
   return (
@@ -147,6 +153,11 @@ export default function CurrentWorkout({
           }}>
             {workout?.label} Day
           </h1>
+          {workout?.location && (
+            <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', margin: '0 0 4px' }}>
+              {workout.location}
+            </p>
+          )}
           <p style={{
             fontSize: '28px',
             fontWeight: '500',
@@ -156,8 +167,25 @@ export default function CurrentWorkout({
           }}>
             {formatElapsed(elapsed)}
           </p>
+          <RestTimer startTime={restStartTime} />
         </div>
         <div style={{ display: 'flex', gap: '8px' }}>
+          <button
+            aria-label="Settings"
+            onClick={() => onNavigate('settings')}
+            style={{
+              background: 'none',
+              border: '1px solid var(--color-border-tertiary)',
+              borderRadius: '8px',
+              padding: '8px 10px',
+              color: 'var(--color-text-secondary)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center'
+            }}
+          >
+            <Settings size={16} />
+          </button>
           <button
             onClick={() => setShowCancel(true)}
             style={{
@@ -303,7 +331,7 @@ export default function CurrentWorkout({
                       }}>
                         {exerciseVolume.toLocaleString()} lbs
                       </span>
-                      {previous && (
+                      {exerciseSessions && (
                         previousVolumeByExercise[exerciseId] !== undefined ? (
                           <span style={{ display: 'flex', gap: '6px', alignItems: 'baseline' }}>
                             <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
@@ -313,7 +341,7 @@ export default function CurrentWorkout({
                           </span>
                         ) : (
                           <span style={{ fontSize: '12px', color: 'var(--color-text-tertiary)' }}>
-                            not done last time
+                            first time
                           </span>
                         )
                       )}

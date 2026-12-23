@@ -1,18 +1,20 @@
 import { useState, useEffect, useRef } from 'react'
 import type { AppView, Exercise, Set, Workout } from '../types'
-import { getLastSetForExerciseInSplit, getLastWorkoutForSplit } from '../db/queries'
-import { formatWorkoutDate } from '../utils'
+import { getLastExerciseSessions, sessionForMachine } from '../db/queries'
+import type { ExerciseHistory, ExerciseSession } from '../db/queries'
+import { formatWorkoutDate, loadLocations } from '../utils'
 import Screen from '../components/Screen'
 import PageHeader from '../components/PageHeader'
+import RestTimer from '../components/RestTimer'
 import { X } from 'lucide-react'
 
 interface ActiveSetProps {
   onNavigate: (view: AppView) => void
   exercise: Exercise | null
-  workoutId: number | null
   workout: Workout | null
   pendingSets: Set[]
-  onAddSet: (set: Set) => void
+  restStartTime: number | null
+  onAddSet: (set: Omit<Set, 'id' | 'workoutId'>) => void  // App gives it its temporary ids
   onUpdateSet: (set: Set) => void
   onDeleteSet: (set: Set) => void
 }
@@ -40,11 +42,13 @@ function WheelPicker({
   const [typing, setTyping] = useState(false)
   const [inputText, setInputText] = useState('')
 
+  // scroll to the current value only when the wheel opens; scrolling then changes the value itself
   useEffect(() => {
     const index = options.indexOf(value)
     if (containerRef.current && index !== -1) {
       containerRef.current.scrollTop = index * itemHeight
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const handleScroll = () => {
@@ -254,12 +258,46 @@ function WheelPicker({
   )
 }
 
+// one past session of this exercise: when and where, then its sets and total volume
+function LastSessionSummary({ label, session, currentLocation, showMachines }: {
+  label: string
+  showMachines: boolean  // false when the label already names the machine
+  session: ExerciseSession
+  currentLocation: string | null
+}) {
+  const { workout, sets } = session
+  const unit = sets[0]?.weightUnit ?? 'lbs'
+  const machines = [...new Set(sets.map(s => s.machine).filter((m): m is string => !!m))]
+  const details = [
+    label,
+    `${workout.workoutSplit} day`,
+    formatWorkoutDate(workout.date),
+    // only name the gym when it isn't today's
+    workout.location && workout.location !== currentLocation ? workout.location : null,
+    showMachines ? machines.join(', ') || null : null
+  ].filter(Boolean)
+
+  return (
+    <div>
+      <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', margin: 0 }}>
+        {details.join(' · ')}
+      </p>
+      <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', margin: '2px 0 0' }}>
+        {sets.map(s => `${s.reps}×${s.weight % 1 === 0 ? s.weight : s.weight.toFixed(1)}`).join('  ·  ')} {unit}
+        <span style={{ color: 'var(--color-text-tertiary)' }}>
+          {'  ·  '}{sets.reduce((sum, s) => sum + s.volume, 0).toLocaleString()} {unit} total
+        </span>
+      </p>
+    </div>
+  )
+}
+
 export default function ActiveSet({
   onNavigate,
   exercise,
-  workoutId,
   workout,
   pendingSets,
+  restStartTime,
   onAddSet,
   onUpdateSet,
   onDeleteSet
@@ -270,7 +308,9 @@ export default function ActiveSet({
   const [editingSetId, setEditingSetId] = useState<number | null>(null)
   const [showWeightWheel, setShowWeightWheel] = useState(false)
   const [showRepsWheel, setShowRepsWheel] = useState(false)
-  const [lastSession, setLastSession] = useState<{ workout: Workout, sets: Set[] } | null>(null)
+  const [history, setHistory] = useState<ExerciseHistory | null>(null)
+  const [machines, setMachines] = useState<string[]>([])
+  const [machine, setMachine] = useState<string | null>(null)
 
   const exerciseSets = pendingSets.filter(s => s.exerciseId === exercise?.id)
   const totalVolume = exerciseSets.reduce((sum, s) => sum + s.volume, 0)
@@ -278,23 +318,56 @@ export default function ActiveSet({
 
   useEffect(() => {
     if (!exercise?.id || !workout) return
-    const load = async () => {
-      const last = await getLastSetForExerciseInSplit(exercise.id!, workout.workoutSplit)
+    // the last time this exercise was done, on any day: prefill from its last set and show it for reference
+    const location = workout.location ?? null
+    Promise.all([getLastExerciseSessions(), loadLocations()]).then(([sessions, locations]) => {
+      const exerciseHistory = sessions[exercise.id!] ?? null
+      setHistory(exerciseHistory)
+      // machines offered are the ones at this workout's location
+      setMachines(locations.find(l => l.name === location)?.machines ?? [])
+
+      // keep using the machine from this workout's last set of this exercise, else the one used last
+      // time if that was at this location
+      const lastHere = pendingSets.filter(s => s.exerciseId === exercise.id).at(-1)
+      const sameLocation = (exerciseHistory?.workout.location ?? null) === location
+      const lastBefore = sameLocation ? exerciseHistory?.sets.at(-1) : undefined
+      const startMachine = lastHere ? (lastHere.machine ?? null) : (lastBefore?.machine ?? null)
+      setMachine(startMachine)
+
+      const last = exerciseHistory && sessionForMachine(exerciseHistory, location, startMachine).sets.at(-1)
       if (last) {
         setWeight(last.weight)
         setReps(last.reps)
       }
-    }
-    load()
+    })
+    // pendingSets is only read to pick the starting machine, so adding sets doesn't reload
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [exercise, workout])
 
-  useEffect(() => {
-    if (!exercise?.id || !workout) return
-    getLastWorkoutForSplit(workout.workoutSplit).then(last => {
-      const sets = last?.sets.filter(s => s.exerciseId === exercise.id) ?? []
-      setLastSession(last && sets.length > 0 ? { workout: last.workout, sets } : null)
-    })
-  }, [exercise, workout])
+  // switching machines prefills from the last time this exercise was done on that machine, if ever
+  const handleMachineChange = (value: string | null) => {
+    setMachine(value)
+    if (editingSetId !== null || !value) return
+    const last = history?.machines[workout?.location ?? '']?.[value]?.sets.at(-1)
+    if (last) {
+      setWeight(last.weight)
+      setReps(last.reps)
+    }
+  }
+
+  // the last session on the chosen machine here, plus the most recent session overall if it was a different one
+  const machineSession = machine ? history?.machines[workout?.location ?? '']?.[machine] : undefined
+  const shownSessions: { label: string, session: ExerciseSession, showMachines: boolean }[] = []
+  if (history && machineSession) {
+    shownSessions.push({ label: `Last on ${machine}`, session: machineSession, showMachines: false })
+    const sameSession = machineSession.workout.id === history.workout.id
+      && machineSession.sets.length === history.sets.length
+    if (!sameSession) shownSessions.push({ label: 'Most recent', session: history, showMachines: true })
+  } else if (history && history.sets.length > 0) {
+    shownSessions.push({ label: 'Last', session: history, showMachines: true })
+  }
+  // machines to offer: the user's list, plus the current one if it has since been removed from the list
+  const machineOptions = machine && !machines.includes(machine) ? [...machines, machine] : machines
 
   const handleFineToggle = (checked: boolean) => {
     setFineAdjusted(checked)
@@ -307,26 +380,22 @@ export default function ActiveSet({
 
   const handleAddSet = () => {
     if (!exercise?.id) return
-    const tempWorkoutId = workoutId ?? Date.now()
-
     if (editingSetId !== null) {
       const existing = exerciseSets.find(s => s.id === editingSetId)
       if (existing) {
-        onUpdateSet({ ...existing, reps, weight, volume: reps * weight })
+        onUpdateSet({ ...existing, reps, weight, volume: reps * weight, machine })
       }
       setEditingSetId(null)
     } else {
-      const newSet: Set = {
-        id: Date.now(),
-        workoutId: tempWorkoutId,
+      onAddSet({
         exerciseId: exercise.id,
         setNumber: exerciseSets.length + 1,
         reps,
         weight,
         weightUnit: 'lbs',
-        volume: reps * weight
-      }
-      onAddSet(newSet)
+        volume: reps * weight,
+        machine
+      })
     }
   }
 
@@ -338,6 +407,7 @@ export default function ActiveSet({
   const handleEditSet = (set: Set) => {
     setWeight(set.weight)
     setReps(set.reps)
+    setMachine(set.machine ?? null)
     setEditingSetId(set.id ?? null)
   }
 
@@ -389,23 +459,23 @@ export default function ActiveSet({
         onBack={() => onNavigate('current-workout')}
       />
 
-      {/* Last time this exercise was done, for reference */}
-      {lastSession && lastSession.sets.length > 0 && (
-        <div style={{ textAlign: 'left', marginTop: '-8px' }}>
-          <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', margin: 0 }}>
-            Last {lastSession.workout.workoutSplit} day · {formatWorkoutDate(lastSession.workout.date)}
-          </p>
-          <p style={{ fontSize: '13px', color: 'var(--color-text-secondary)', margin: '2px 0 0' }}>
-            {lastSession.sets.map(s => `${s.reps}×${s.weight % 1 === 0 ? s.weight : s.weight.toFixed(1)}`).join('  ·  ')} {lastSession.sets[0].weightUnit}
-          </p>
-          <p style={{ fontSize: '12px', color: 'var(--color-text-tertiary)', margin: '2px 0 0' }}>
-            {lastSession.sets.reduce((sum, s) => sum + s.volume, 0).toLocaleString()} {lastSession.sets[0].weightUnit} total volume
-          </p>
+      {/* Last time this exercise was done, for reference: on the chosen machine, and overall when that differs */}
+      {shownSessions.length > 0 && (
+        <div style={{ textAlign: 'left', marginTop: '-8px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+          {shownSessions.map(({ label, session, showMachines }) => (
+            <LastSessionSummary
+              key={label}
+              label={label}
+              session={session}
+              currentLocation={workout?.location ?? null}
+              showMachines={showMachines}
+            />
+          ))}
         </div>
       )}
 
       {/* Exercise meta */}
-      <div style={{ display: 'flex', gap: '8px' }}>
+      <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
         <span style={{
           fontSize: '12px',
           color: 'var(--color-text-secondary)',
@@ -424,6 +494,25 @@ export default function ActiveSet({
         }}>
           {exercise?.muscleGroup}
         </span>
+        {machineOptions.length > 0 && (
+          <select
+            aria-label="Machine"
+            value={machine ?? ''}
+            onChange={e => handleMachineChange(e.target.value || null)}
+            style={{
+              marginLeft: 'auto',
+              fontSize: '12px',
+              color: machine ? 'var(--color-text-primary)' : 'var(--color-text-secondary)',
+              background: 'var(--color-background-secondary)',
+              border: '1px solid var(--color-border-tertiary)',
+              borderRadius: '6px',
+              padding: '3px 6px'
+            }}
+          >
+            <option value="">No machine</option>
+            {machineOptions.map(m => <option key={m} value={m}>{m}</option>)}
+          </select>
+        )}
       </div>
 
       {/* Completed sets: this list scrolls on its own so the controls below always stay on screen */}
@@ -471,6 +560,9 @@ export default function ActiveSet({
             </span>
             <span style={{ flex: 1, textAlign: 'center', fontSize: compact ? '14px' : '15px', fontWeight: '500', color: 'var(--color-text-primary)' }}>
               {set.reps} x {set.weight} lbs
+              {set.machine && (
+                <span style={{ fontWeight: '400', color: 'var(--color-text-tertiary)' }}> · {set.machine}</span>
+              )}
             </span>
             <span style={{ fontSize: compact ? '12px' : '13px', color: 'var(--color-text-secondary)' }}>
               {set.volume.toLocaleString()} lbs
@@ -495,6 +587,8 @@ export default function ActiveSet({
           </div>
         ))}
       </div>
+
+      <RestTimer startTime={restStartTime} />
 
       {/* Input controls */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>

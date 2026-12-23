@@ -76,6 +76,18 @@ db.exec(`
   );
 `)
 
+// add columns introduced after the first release to databases created before them
+const setColumns = db.prepare('PRAGMA table_info(sets)').all().map(c => c.name)
+if (!setColumns.includes('machine')) {
+  // which machine or cable stack a set was done on, since the same weight can feel different on each
+  db.exec('ALTER TABLE sets ADD COLUMN machine TEXT')
+}
+const workoutColumns = db.prepare('PRAGMA table_info(workouts)').all().map(c => c.name)
+if (!workoutColumns.includes('location')) {
+  // which gym a workout was done at; a set's machine is identified by its workout's location and its name
+  db.exec('ALTER TABLE workouts ADD COLUMN location TEXT')
+}
+
 // seed built-in exercises on first run
 const { count } = db.prepare('SELECT COUNT(*) AS count FROM exercises WHERE user_id IS NULL').get() as { count: number }
 if (count === 0) {
