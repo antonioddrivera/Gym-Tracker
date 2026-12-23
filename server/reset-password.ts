@@ -1,7 +1,9 @@
 // Sets a new password for a user, logs them out everywhere and clears any login lockout.
-// Run on the server, as the user that owns the database, with the same DB_PATH as the service:
-//   DB_PATH=/path/to/data/gym.db npm run reset-password -- <username>
+// Run on the server, as the user that owns the database. It uses the gym-tracker service's DB_PATH
+// unless DB_PATH is set:
+//   npm run reset-password -- <username>
 
+import './admin-env.ts'  // must come first: finds the service's DB_PATH before db.ts opens the database
 import { db, DB_PATH } from './db.ts'
 import { hashPassword, clearFailures } from './auth.ts'
 

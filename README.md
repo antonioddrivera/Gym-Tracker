@@ -60,6 +60,7 @@ DEV_ALLOWED_HOSTS=dev.example.com
 | `npm run lint`    | Run ESLint                                    |
 | `npm start`       | Start the server (API + built app)            |
 | `npm run reset-password -- <user>` | Set a new password for a user (see Resetting a password) |
+| `npm run unlock-account -- <user>` | Clear a user's failed logins and lockout |
 
 ## Configuration
 
@@ -155,13 +156,30 @@ Your data in `data/` is ignored by git, so pulling never touches it. Don't copy 
 
 ### Resetting a password
 
-There is no self-service reset. After 3 wrong passwords the login screen tells the user to contact you. After 10, that username is locked for 15 minutes, doubling with each further failure (up to a day). To reset a password, run this on the server as the user that owns the database, with the service's `DB_PATH`:
+There is no self-service reset. After 3 wrong passwords the login screen tells the user to contact you. After 10, that username is locked for 15 minutes, doubling with each further failure (up to a day). To reset a password, run this in the project folder on the server, as the user that owns the database:
 
 ```bash
-DB_PATH=/path/to/Gym-Tracker/data/gym.db npm run reset-password -- <username>
+npm run reset-password -- <username>
 ```
 
 It asks for the new password twice, logs the user out on every device and clears the lockout. The service can keep running.
+
+If the user remembers their password and is only locked out, clear the lockout without changing it:
+
+```bash
+npm run unlock-account -- <username>
+```
+
+Both commands use the database of the `gym-tracker` service (its `DB_PATH`), and print which file that is. Set `DB_PATH` yourself to use a different one.
+
+For shorter commands, add these to `~/.bashrc` on the server (adjust the folder), then run `source ~/.bashrc`:
+
+```bash
+gym-reset()  { (cd ~/Gym-Tracker && npm run -s reset-password -- "$@"); }
+gym-unlock() { (cd ~/Gym-Tracker && npm run -s unlock-account -- "$@"); }
+```
+
+Then it's `gym-reset <username>` or `gym-unlock <username>`.
 
 ### Backups
 
@@ -182,6 +200,7 @@ server/          Node server
   index.ts         HTTP routes (/api/*) and static file serving
   auth.ts          Password hashing (scrypt), sessions and failed-login lockout
   reset-password.ts  Admin command to reset a user's password
+  unlock-account.ts  Admin command to clear a login lockout
   db.ts            SQLite schema, seeding and transactions
 src/
   pages/           App screens (home, workout, set, history, profile, settings, ...)
