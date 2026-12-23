@@ -58,6 +58,17 @@ select option {
 
 body {
   margin: 0;
+  -webkit-text-size-adjust: 100%;  /* don't enlarge text when an iPhone is turned sideways */
+}
+
+/* iOS Safari zooms the page in when a field with text under 16px is tapped, and stays zoomed after.
+   !important because the fields set smaller sizes inline. */
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
 
 h1,
