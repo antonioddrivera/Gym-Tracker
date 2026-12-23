@@ -59,6 +59,7 @@ DEV_ALLOWED_HOSTS=dev.example.com
 | `npm run preview` | Preview the production build with Vite        |
 | `npm run lint`    | Run ESLint                                    |
 | `npm start`       | Start the server (API + built app)            |
+| `npm run reset-password -- <user>` | Set a new password for a user (see Resetting a password) |
 
 ## Configuration
 
@@ -152,6 +153,16 @@ sudo systemctl restart gym-tracker
 
 Your data in `data/` is ignored by git, so pulling never touches it. Don't copy `deploy/gym-tracker.service` over your installed unit file again: the repo copy only has placeholders.
 
+### Resetting a password
+
+There is no self-service reset. After 3 wrong passwords the login screen tells the user to contact you. After 10, that username is locked for 15 minutes, doubling with each further failure (up to a day). To reset a password, run this on the server as the user that owns the database, with the service's `DB_PATH`:
+
+```bash
+DB_PATH=/path/to/Gym-Tracker/data/gym.db npm run reset-password -- <username>
+```
+
+It asks for the new password twice, logs the user out on every device and clears the lockout. The service can keep running.
+
 ### Backups
 
 All data lives in the SQLite database at `DB_PATH`. The database uses WAL mode, so stop the service before you copy it, or copy the `-wal` and `-shm` files next to it as well:
@@ -169,7 +180,8 @@ To restore, stop the service, put the backup at `DB_PATH`, delete any `gym.db-wa
 ```
 server/          Node server
   index.ts         HTTP routes (/api/*) and static file serving
-  auth.ts          Password hashing (scrypt) and sessions
+  auth.ts          Password hashing (scrypt), sessions and failed-login lockout
+  reset-password.ts  Admin command to reset a user's password
   db.ts            SQLite schema, seeding and transactions
 src/
   pages/           App screens (home, workout, set, history, profile, settings, ...)
@@ -192,7 +204,7 @@ All routes except register and login require the `gym_session` cookie.
 | GET        | `/api/auth/me`                | Current user                                  |
 | GET / POST | `/api/exercises`              | List exercises / create a custom exercise     |
 | GET / POST | `/api/workouts`               | List workouts / save a finished workout and its sets |
-| GET / DELETE | `/api/workouts/:id`         | Get / delete a workout                        |
+| GET / PATCH / DELETE | `/api/workouts/:id` | Get / change the location of / delete a workout |
 | GET        | `/api/workouts/:id/sets`      | Sets of a workout                             |
 | GET        | `/api/last-workout?split=`    | Most recent workout of a split, with its sets |
 | GET        | `/api/last-exercise-sessions` | Each exercise's sets from the last workout that included it, overall and per location and machine |

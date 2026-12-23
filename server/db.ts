@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { seedExercises } from '../src/db/seeds.ts'
 
-const DB_PATH = process.env.DB_PATH ?? 'data/gym.db'
+export const DB_PATH = process.env.DB_PATH ?? 'data/gym.db'
 
 mkdirSync(dirname(DB_PATH), { recursive: true })
 
@@ -66,6 +66,13 @@ db.exec(`
     kind    TEXT NOT NULL,
     data    TEXT NOT NULL,
     PRIMARY KEY (user_id, kind)
+  );
+
+  -- failed logins per username, for the lockout; cleared by a successful login or a password reset
+  CREATE TABLE IF NOT EXISTS login_failures (
+    username     TEXT PRIMARY KEY COLLATE NOCASE,
+    failures     INTEGER NOT NULL,
+    locked_until INTEGER NOT NULL DEFAULT 0
   );
 
   CREATE TABLE IF NOT EXISTS body_metrics (

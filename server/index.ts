@@ -4,7 +4,7 @@ import { join, normalize, extname, resolve } from 'node:path'
 import { db, transaction } from './db.ts'
 import {
   hashPassword, verifyPassword, createSession, getSessionUserId, deleteSession,
-  SESSION_COOKIE, SESSION_MAX_AGE
+  SESSION_COOKIE, SESSION_MAX_AGE, lockRemaining, recordFailure, clearFailures, FAILURES_BEFORE_HINT
 } from './auth.ts'
 
 const PORT = Number(process.env.PORT ?? 3000)
@@ -201,14 +201,31 @@ route('POST', /^\/api\/auth\/login$/, async (req, res) => {
   const body = await readJson(req)
   const username = str(body.username, 'username').trim()
   const password = str(body.password, 'password')
+
+  // too many failures: refuse without checking the password, so guessing can't continue
+  const locked = lockRemaining(username)
+  if (locked > 0) throw lockedError(locked)
+
   const user = db.prepare('SELECT id, username, password_hash FROM users WHERE username = ?')
     .get(username) as { id: number, username: string, password_hash: string } | undefined
   if (!user || !verifyPassword(password, user.password_hash)) {
-    throw new HttpError(401, 'Wrong username or password')
+    // counted for unknown usernames too, so the replies don't reveal which accounts exist
+    const { failures, lockMs } = recordFailure(username)
+    if (lockMs > 0) throw lockedError(lockMs)
+    throw new HttpError(401, failures >= FAILURES_BEFORE_HINT
+      ? 'Wrong username or password. Forgot your password? Contact the admin to have it reset.'
+      : 'Wrong username or password')
   }
+  clearFailures(username)
   const token = createSession(user.id)
   sendJson(res, 200, { id: user.id, username: user.username }, { 'Set-Cookie': sessionCookie(req, token, SESSION_MAX_AGE) })
 })
+
+function lockedError(ms: number): HttpError {
+  const minutes = Math.ceil(ms / 60000)
+  const wait = minutes >= 60 ? `${Math.ceil(minutes / 60)} hour${minutes > 60 ? 's' : ''}` : `${minutes} minute${minutes > 1 ? 's' : ''}`
+  return new HttpError(429, `Too many failed attempts. Try again in ${wait}, or contact the admin to have your password reset.`)
+}
 
 route('POST', /^\/api\/auth\/logout$/, (req, res) => {
   const token = getCookie(req, SESSION_COOKIE)
@@ -297,6 +314,15 @@ route('GET', /^\/api\/workouts\/(\d+)\/sets$/, (req, res, [id]) => {
   getOwnedWorkout(userId, Number(id))
   const rows = db.prepare(`SELECT ${SET_COLUMNS} FROM sets WHERE workout_id = ? ORDER BY id`).all(Number(id))
   sendJson(res, 200, rows)
+})
+
+// change details of a finished workout; only its location for now
+route('PATCH', /^\/api\/workouts\/(\d+)$/, async (req, res, [id]) => {
+  const userId = requireUser(req)
+  getOwnedWorkout(userId, Number(id))
+  const body = await readJson(req)
+  db.prepare('UPDATE workouts SET location = ? WHERE id = ?').run(optionalName(body.location), Number(id))
+  sendJson(res, 200, getOwnedWorkout(userId, Number(id)))
 })
 
 route('DELETE', /^\/api\/workouts\/(\d+)$/, (req, res, [id]) => {
