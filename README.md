@@ -13,7 +13,7 @@ Built with React 19, TypeScript, Vite and Tailwind CSS on the front end, and a d
 - **Exercise library** – 52 built-in exercises, plus your own custom exercises.
 - **History** – browse and review finished workouts.
 - **Body metrics** – log weigh-ins with optional notes.
-- **Profile and settings** – weight unit (lbs/kg), height unit, rest timer, default sets/reps, date format and more.
+- **Profile and settings** – weight unit (lbs/kg), height unit, date format, and your locations and machines.
 - **Accounts and sync** – username/password logins; data is stored per user on the server.
 - **Safe against lost sets** – an in-progress workout stays on the device (and in `localStorage`, so it survives a page reload or locked phone) and is uploaded in one request when you tap Finish.
 - **Local data import** – a one-time prompt moves data a device stored before the server existed into your account.

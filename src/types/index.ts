@@ -72,11 +72,6 @@ export interface UserSettings {
   weightUnit: 'lbs' | 'kg'
   heightUnit: 'ft' | 'cm'
   theme: 'light' | 'dark' | 'system'
-  defaultRestTimer?: number
-  restTimerSound: boolean
-  restTimerVibration: boolean
-  defaultSets: number
-  defaultReps: number
   dateFormat: 'MM/DD/YYYY' | 'DD/MM/YYYY'
   locations?: GymLocation[]
   machines?: string[]  // older flat machine list, from before machines belonged to a location

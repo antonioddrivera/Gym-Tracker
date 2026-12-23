@@ -29,10 +29,6 @@ export const DEFAULT_SETTINGS: UserSettings = {
   weightUnit: 'lbs',
   heightUnit: 'ft',
   theme: 'system',
-  restTimerSound: true,
-  restTimerVibration: true,
-  defaultSets: 3,
-  defaultReps: 10,
   dateFormat: 'MM/DD/YYYY'
 }
 
