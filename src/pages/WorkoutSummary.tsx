@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout, Set, Exercise } from '../types'
-import { getSetsByWorkout, getWorkoutById, getExercisesByIds, deleteWorkout } from '../db/queries'
+import { getSetsByWorkout, getWorkoutById, getExercisesByIds, deleteWorkout, updateWorkoutLocation } from '../db/queries'
+import { loadLocations, rememberLocation } from '../utils'
+import LocationPicker from '../components/LocationPicker'
 import Screen from '../components/Screen'
 import PageHeader from '../components/PageHeader'
 import EmptyState from '../components/EmptyState'
@@ -20,12 +22,26 @@ function formatDuration(seconds: number): string {
   return `${s}s`
 }
 
+const smallButtonStyle = {
+  background: 'none',
+  border: '1px solid var(--color-border-tertiary)',
+  borderRadius: '8px',
+  padding: '6px 12px',
+  fontSize: '13px',
+  color: 'var(--color-text-secondary)',
+  cursor: 'pointer'
+}
+
 export default function WorkoutSummary({ onNavigate, workoutId }: WorkoutSummaryProps) {
   const [workout, setWorkout] = useState<Workout | null>(null)
   const [sets, setSets] = useState<Set[]>([])
   const [exerciseMap, setExerciseMap] = useState<Record<number, Exercise>>({})
   const [showDelete, setShowDelete] = useState(false)
   const [loading, setLoading] = useState(true)
+  // editing the location after the fact, e.g. for workouts logged before locations existed
+  const [locationDraft, setLocationDraft] = useState<string | null>(null)  // null = not editing
+  const [knownLocations, setKnownLocations] = useState<string[]>([])
+  const [locationError, setLocationError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!workoutId) return
@@ -46,6 +62,26 @@ export default function WorkoutSummary({ onNavigate, workoutId }: WorkoutSummary
     }
     load()
   }, [workoutId])
+
+  const handleEditLocation = () => {
+    setLocationDraft(workout?.location ?? '')
+    setLocationError(null)
+    loadLocations().then(locations => setKnownLocations(locations.map(l => l.name)))
+  }
+
+  const handleSaveLocation = async () => {
+    if (!workoutId || locationDraft === null) return
+    const location = locationDraft.trim() || null
+    try {
+      setWorkout(await updateWorkoutLocation(workoutId, location))
+      if (location && !knownLocations.includes(location)) {
+        rememberLocation(location).catch(() => {})  // only so machines can be added to it later
+      }
+      setLocationDraft(null)
+    } catch (err) {
+      setLocationError(err instanceof Error ? err.message : 'Failed to save the location')
+    }
+  }
 
   const handleDelete = async () => {
     if (!workoutId) return
@@ -114,8 +150,33 @@ export default function WorkoutSummary({ onNavigate, workoutId }: WorkoutSummary
             month: 'long',
             day: 'numeric'
           })}
-          {workout.location && ` · ${workout.location}`}
         </p>
+      )}
+
+      {/* Location, editable */}
+      {locationDraft === null ? (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: '-8px' }}>
+          <span style={{ fontSize: '14px', color: workout?.location ? 'var(--color-text-secondary)' : 'var(--color-text-tertiary)' }}>
+            {workout?.location ?? 'No location'}
+          </span>
+          <button onClick={handleEditLocation} style={smallButtonStyle}>
+            {workout?.location ? 'Change' : 'Add location'}
+          </button>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+          <LocationPicker value={locationDraft} onChange={setLocationDraft} knownLocations={knownLocations} />
+          {locationError && <p style={{ fontSize: '13px', color: '#f44336', margin: 0 }}>{locationError}</p>}
+          <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+            <button onClick={() => setLocationDraft(null)} style={smallButtonStyle}>Cancel</button>
+            <button
+              onClick={handleSaveLocation}
+              style={{ ...smallButtonStyle, background: 'var(--color-text-primary)', color: 'var(--color-text-on-primary)', border: 'none' }}
+            >
+              Save
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Summary cards */}

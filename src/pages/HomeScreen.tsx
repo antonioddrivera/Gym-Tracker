@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { AppView, Workout } from '../types'
 import { formatWorkoutDate, loadLocations, rememberLocation } from '../utils'
+import LocationPicker from '../components/LocationPicker'
 import { Menu, UserRound, History, Weight, BarChart2, Settings, LogOut } from 'lucide-react'
 
 interface HomeScreenProps {
@@ -329,46 +330,7 @@ export default function HomeScreen({ onNavigate, onStartWorkout, username, onLog
         </p>
 
         {/* Location: type a new one or pick a previous one */}
-        <input
-          type="text"
-          aria-label="Location"
-          placeholder="Location (optional)"
-          value={locationValue}
-          maxLength={50}
-          onChange={e => setLocation(e.target.value)}
-          style={{
-            width: '100%',
-            padding: '12px 14px',
-            fontSize: '15px',
-            background: 'var(--color-background-primary)',
-            border: '1px solid var(--color-border-tertiary)',
-            borderRadius: '10px',
-            color: 'var(--color-text-primary)',
-            boxSizing: 'border-box',
-            outline: 'none'
-          }}
-        />
-        {knownLocations.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', width: '100%', marginTop: '-4px' }}>
-            {knownLocations.map(l => (
-              <button
-                key={l}
-                onClick={() => setLocation(l === locationValue ? '' : l)}  // tap again to clear
-                style={{
-                  fontSize: '13px',
-                  padding: '6px 10px',
-                  borderRadius: '999px',
-                  cursor: 'pointer',
-                  border: '1px solid var(--color-border-tertiary)',
-                  background: l === locationValue ? 'var(--color-text-primary)' : 'var(--color-background-secondary)',
-                  color: l === locationValue ? 'var(--color-text-on-primary)' : 'var(--color-text-secondary)'
-                }}
-              >
-                {l}
-              </button>
-            ))}
-          </div>
-        )}
+        <LocationPicker value={locationValue} onChange={setLocation} knownLocations={knownLocations} />
 
         {/* Go button */}
         <button

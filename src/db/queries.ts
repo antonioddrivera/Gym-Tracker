@@ -47,6 +47,10 @@ export async function getWorkoutById(id: number): Promise<Workout | undefined> {
   return api<Workout>('GET', `/workouts/${id}`)
 }
 
+export async function updateWorkoutLocation(id: number, location: string | null): Promise<Workout> {
+  return api<Workout>('PATCH', `/workouts/${id}`, { location })
+}
+
 export async function deleteWorkout(id: number): Promise<void> {
   await api('DELETE', `/workouts/${id}`)
 }
