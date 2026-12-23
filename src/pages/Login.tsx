@@ -55,8 +55,10 @@ export default function Login({ onLoggedIn }: LoginProps) {
       </div>
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-        <FormSection label="Username">
+        <FormSection label="Username" htmlFor="username">
           <input
+            id="username"
+            name="username"
             style={inputStyle}
             type="text"
             autoComplete="username"
@@ -67,8 +69,10 @@ export default function Login({ onLoggedIn }: LoginProps) {
           />
         </FormSection>
 
-        <FormSection label="Password">
+        <FormSection label="Password" htmlFor="password">
           <input
+            id="password"
+            name="password"
             style={inputStyle}
             type="password"
             autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
